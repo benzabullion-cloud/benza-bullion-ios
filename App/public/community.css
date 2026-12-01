@@ -398,3 +398,18 @@ html[data-theme="dark"] .communityPostCategory[data-metal]{
 #groupsBody .communityGroupComposer textarea{min-height:44px}
 
 #groupsBody .communityChatDay{align-self:center;max-width:100%;padding:5px 12px;margin:6px 0 2px;color:var(--muted);font-size:11px;font-weight:600;text-align:center;border-radius:999px;background:var(--surface2)}
+
+
+/* Group attachment layout: preserve the photo's natural aspect ratio. */
+#groupsBody .communityChatThread .communityGroupMessage:has(.communityGroupPhoto){width:min(86%,340px)}
+#groupsBody .communityGroupPhoto{display:block;width:100%;min-width:0;padding:0;border:0;border-radius:12px;overflow:hidden;background:var(--surface);cursor:zoom-in}
+#groupsBody .communityGroupPhoto img{display:block;width:100%;height:auto;max-height:280px;object-fit:contain}
+#groupsBody .communityGroupComposer:has(.communityChatAttach){grid-template-columns:36px minmax(0,1fr) auto}
+#groupsBody .communityGroupComposer:has(.communityChatAttach)>textarea{grid-column:2;grid-row:2}
+#groupsBody .communityGroupComposer:has(.communityChatAttach)>.communityPrimary{grid-column:3;grid-row:2}
+#groupsBody .communityChatAttach{grid-column:1;grid-row:2;display:grid;place-items:center;min-height:44px;min-width:36px;padding:0;border:0;background:transparent;color:var(--gold);font-size:25px;cursor:pointer}
+#groupsBody .communityChatAttachmentPreview{grid-column:1/-1;display:flex;align-items:center;gap:8px;padding:6px;border-radius:10px;background:var(--surface2)}
+#groupsBody .communityChatAttachmentPreview[hidden]{display:none}
+#groupsBody .communityChatAttachmentPreview img{width:64px;height:64px;object-fit:contain;border-radius:8px;background:var(--surface)}
+#groupsBody .communityChatAttachmentPreview span{flex:1;min-width:0;font-size:12px;color:var(--muted)}
+#groupsBody .communityChatAttachmentPreview button{min-height:44px;min-width:44px}
