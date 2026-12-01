@@ -1622,8 +1622,8 @@ async function showCollectorGroups(filter = 'My groups') {
   const panel = communityNode('groupsBody');
   const tabs = communityElement('div', 'communityFilters');
   const list = communityElement('div', 'communityFeed');
-  panel.replaceChildren(tabs, list);
-  for (const option of ['My groups','Created by me','I lead','Discover']) {
+  panel.replaceChildren(communityButton('Create group', createCollectorGroup, 'communityPrimary communityEditPill'), tabs, list);
+  for (const option of ['My groups','Created by me','I lead','Discover','Invitations']) {
     const button = communityButton(option, () => showCollectorGroups(option));
     button.setAttribute('aria-pressed', option === filter);
     tabs.append(button);
@@ -1637,8 +1637,12 @@ async function showCollectorGroups(filter = 'My groups') {
     const {data: memberships} = await communityData(supabaseClient.from('collector_group_members')
       .select('group_id,role').eq('profile_id',viewer));
     const roles = new Map(memberships.map(m => [m.group_id,m.role]));
-    let query = supabaseClient.from('collector_groups').select('id,name,bio,topic,creator_id');
-    if (filter === 'Discover') query = query.eq('is_private',false);
+    let query = supabaseClient.from('collector_groups').select('id,name,bio,topic,creator_id,finish,initials,is_private');
+    if (filter === 'Invitations') {
+      const {data: invites} = await communityData(supabaseClient.from('collector_group_invites').select('group_id').eq('profile_id',viewer).eq('status','pending'));
+      if (!invites.length) { list.textContent = 'No pending invitations.'; return; }
+      query = query.in('id',invites.map(i => i.group_id));
+    } else if (filter === 'Discover') query = query.eq('is_private',false);
     else {
       const ids = [...roles.keys()].filter(id => filter !== 'I lead' || roles.get(id) !== 'member');
       if (!ids.length) { list.textContent = 'No groups here yet.'; return; }
@@ -1650,10 +1654,16 @@ async function showCollectorGroups(filter = 'My groups') {
     for (const group of data) {
       const card = communityElement('article','communityPost');
       const body = communityElement('div','communityPostBody');
-      body.append(communityElement('h3','',group.name));
+      body.append(communityAvatar({display_name:group.name,avatar_style:group.finish,avatar_initials:group.initials}),communityElement('h3','',group.name));
       if (group.bio) body.append(communityElement('p','',group.bio));
       if (group.topic) body.append(communityElement('span','communityPostCategory',group.topic));
-      if (roles.has(group.id)) body.append(communityButton('ⓘ Group info', () => showCollectorGroupInfo(group)));
+      if (roles.has(group.id)) {
+        body.append(communityButton('Open chat', () => showCollectorChat(group),'communityPrimary'),
+          communityButton('ⓘ Group info', () => showCollectorGroupInfo(group)));
+      } else {
+        body.append(groupActionButton(group,filter === 'Invitations' ? 'Accept invitation' : 'Join group','join',null,() => showCollectorChat(group)));
+        if (filter === 'Invitations') body.append(groupActionButton(group,'Decline','decline',null,() => showCollectorGroups(filter)));
+      }
       card.append(body);
       list.append(card);
     }
@@ -1685,6 +1695,10 @@ async function showCollectorGroupInfo(group) {
     const rank = {owner:0,leader:1,member:2};
     members.sort((a,b) => rank[a.role]-rank[b.role] ||
       a.community_profiles.display_name.localeCompare(b.community_profiles.display_name));
+    const myRole = members.find(m => m.profile_id === viewer)?.role;
+    panel.insertBefore(communityButton('Open chat', () => showCollectorChat(group)),heading);
+    if (myRole === 'owner' || myRole === 'leader') panel.insertBefore(communityButton('Invite collector', () => inviteCollector(group)),heading);
+    if (myRole && myRole !== 'owner') panel.append(groupActionButton(group,'Leave group','leave',null,() => showCollectorGroups()));
     heading.textContent = 'Members (' + members.length + ')';
     search.oninput = () => {
       list.replaceChildren();
@@ -1697,9 +1711,102 @@ async function showCollectorGroupInfo(group) {
         }, 'communityAuthor');
         link.append(communityAvatar(profile),document.createTextNode(' ' + profile.display_name + ' | ' +
           member.role[0].toUpperCase() + member.role.slice(1)));
-        list.append(link);
+        const row = communityElement('div','communityProfileHead');
+        row.append(link);
+        if (profile.id !== viewer && (myRole === 'owner' || (myRole === 'leader' && member.role === 'member'))) {
+          const menu = communityOptions('Manage ' + profile.display_name);
+          const options = [['Remove member','remove'],['Ban member','ban']];
+          if (myRole === 'owner') options.unshift(member.role === 'leader' ? ['Remove leadership','demote'] : ['Make leader','promote'],['Transfer ownership','transfer']);
+          for (const [label,action] of options) menu.append(groupActionButton(group,label,action,profile.id,() => showCollectorGroupInfo(group)));
+          row.append(menu);
+        }
+        list.append(row);
       }
     };
     search.oninput();
   } catch { list.textContent = 'Couldn’t load members. Try again.'; }
+}
+
+function groupActionButton(group,label,action,target,done) {
+  const button = communityButton(label, async () => {
+    if (['ban','remove','transfer','leave'].includes(action) && !window.confirm(label + ' in ' + group.name + '?')) return;
+    button.disabled = true;
+    try {
+      await communityData(supabaseClient.rpc('collector_group_action',{gid:group.id,action,target}));
+      if (button.isConnected) await done();
+    } catch { window.alert('Couldn’t complete that group action.'); }
+    finally { button.disabled = false; }
+  });
+  return button;
+}
+
+function createCollectorGroup() {
+  if (!communitySignIn('create a group')) return;
+  const name = communityElement('input'), bio = communityElement('textarea'), topic = communityElement('input'), initials = communityElement('input');
+  name.required = true;
+  name.maxLength = 64; bio.maxLength = 160; topic.maxLength = 40; initials.maxLength = 3;
+  const privacy = communitySelect(['Private · invite only','Public · anyone can join']);
+  const finish = communitySelect(['classic',...communityAvatarMetals],v => v[0].toUpperCase()+v.slice(1));
+  const fields = [['Group name',name],['Privacy',privacy],['Bio (optional)',bio],['Topic (optional)',topic],['Avatar finish',finish],['Initials (optional)',initials]];
+  openCommunityDialog('Create group',fields.map(([label,input]) => communityFormField(label,input)),'Create group',async () => {
+    await communityData(supabaseClient.rpc('collector_group_create',{group_name:name.value,group_bio:bio.value,group_topic:topic.value,private_group:privacy.selectedIndex===0,avatar_finish:finish.value,avatar_initials:initials.value}));
+    await showCollectorGroups('Created by me');
+  });
+}
+
+function inviteCollector(group) {
+  const name = communityElement('input');
+  name.required = true;
+  openCommunityDialog('Invite collector',[communityFormField('Community display name',name)],'Invite',async () => {
+    const {data} = await communityData(supabaseClient.from('community_profiles').select('id').eq('display_name',name.value.trim()).single());
+    await communityData(supabaseClient.rpc('collector_group_action',{gid:group.id,action:'invite',target:data.id}));
+  });
+}
+
+async function showCollectorChat(group) {
+  const panel = communityNode('groupsBody');
+  const rows = communityElement('div','communityFeed'), status = communityElement('p','communityStatus');
+  status.setAttribute('role','status');
+  const field = communityElement('textarea');
+  field.maxLength = 2000; field.placeholder = 'Message the group…'; field.setAttribute('aria-label','Group message');
+  let parent = null;
+  const cancel = communityButton('Cancel reply', () => {parent=null; cancel.hidden=true; field.placeholder='Message the group…';});
+  cancel.hidden = true;
+  const send = communityButton('Send',async () => {
+    if (!field.value.trim()) return;
+    send.disabled = true;
+    try {
+      await communityData(supabaseClient.rpc('collector_group_send',{gid:group.id,message_body:field.value,parent}));
+      if (field.isConnected) await showCollectorChat(group);
+    } catch { status.textContent='Couldn’t send. Your message is still here.'; }
+    finally { send.disabled=false; }
+  },'communityPrimary');
+  panel.replaceChildren(communityButton('‹ My groups',() => showCollectorGroups()),communityElement('h3','',group.name),
+    communityButton('ⓘ Group info',() => showCollectorGroupInfo(group)),rows,status,cancel,field,send);
+  try {
+    const {data} = await communityData(supabaseClient.from('collector_group_messages')
+      .select('id,body,reply_to,created_at,profile_id,community_profiles(id,display_name,avatar_style,avatar_initials)')
+      .eq('group_id',group.id).order('created_at',{ascending:false}).order('id',{ascending:false}).limit(100));
+    const ids = [...new Set(data.map(m=>m.profile_id))];
+    const members = ids.length ? (await communityData(supabaseClient.from('collector_group_members').select('profile_id,role').eq('group_id',group.id).in('profile_id',ids))).data : [];
+    const roles = new Map(members.map(m=>[m.profile_id,m.role]));
+    if (!rows.isConnected) return;
+    const byId = new Map(data.map(m=>[m.id,m]));
+    for (const message of data.reverse()) {
+      const row = communityElement('article','communityPostBody');
+      row.id='group-message-'+message.id;
+      const name = message.community_profiles?.display_name || 'Collector';
+      const role = roles.get(message.profile_id) || 'former member';
+      row.append(communityButton(name+' | '+role[0].toUpperCase()+role.slice(1),() => {
+        openBullionNewsSection('community'); void showBullionGallery(message.profile_id===currentUser?.id?'mine':'profile',message.profile_id);
+      },'communityAuthor'));
+      const original=byId.get(message.reply_to);
+      if(original) row.append(communityButton('To '+(original.community_profiles?.display_name || 'collector'),() => communityNode('group-message-'+original.id)?.scrollIntoView({block:'center'}),'communityProfileAction'));
+      row.append(communityElement('p','',message.body),communityElement('small','',new Date(message.created_at).toLocaleString()),
+        communityButton('Reply',()=>{parent=message.id; field.placeholder='Reply to '+name+'…'; cancel.hidden=false; field.focus();},'communityProfileAction'));
+      rows.append(row);
+    }
+    if (!data.length) status.textContent='Start the conversation.';
+    await communityData(supabaseClient.rpc('collector_group_action',{gid:group.id,action:'read'}));
+  } catch { status.textContent='Couldn’t load this conversation.'; }
 }
