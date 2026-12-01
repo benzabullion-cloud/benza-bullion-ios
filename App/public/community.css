@@ -396,3 +396,5 @@ html[data-theme="dark"] .communityPostCategory[data-metal]{
 #groupsBody .communityChatReplyBar button{min-height:32px;padding:2px 8px}
 #groupsBody .communityGroupComposer{padding:8px;border-radius:16px}
 #groupsBody .communityGroupComposer textarea{min-height:44px}
+
+#groupsBody .communityChatDay{align-self:center;max-width:100%;padding:5px 12px;margin:6px 0 2px;color:var(--muted);font-size:11px;font-weight:600;text-align:center;border-radius:999px;background:var(--surface2)}
