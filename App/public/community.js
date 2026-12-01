@@ -1945,7 +1945,7 @@ function bindCollectorChatViewport(composer,thread){
     const near=thread.scrollHeight-thread.scrollTop-thread.clientHeight<80;
     root.classList.toggle('collectorChatKeyboard',keyboard);
     screen.style.setProperty('--collector-chat-height',h+'px');
-    screen.style.setProperty('--collector-chat-top',(visual?.offsetTop||0)+'px');
+    screen.style.setProperty('--collector-chat-top','0px');
     screen.scrollTop=0;
     if(near)thread.scrollTop=thread.scrollHeight;
   };
@@ -1956,11 +1956,12 @@ function bindCollectorChatViewport(composer,thread){
     visual?.removeEventListener('resize',schedule);visual?.removeEventListener('scroll',schedule);
     window.removeEventListener('resize',schedule);
     composer.removeEventListener('focusin',schedule);composer.removeEventListener('focusout',schedule);
-    root.classList.remove('collectorChatKeyboard');
+    root.classList.remove('collectorChatKeyboard','collectorChatActive');
     screen.style.removeProperty('--collector-chat-height');screen.style.removeProperty('--collector-chat-top');
     if(collectorChatLayoutCleanup===cleanup)collectorChatLayoutCleanup=null;
   };
   collectorChatLayoutCleanup=cleanup;
+  root.classList.add('collectorChatActive');
   visual?.addEventListener('resize',schedule);visual?.addEventListener('scroll',schedule);
   window.addEventListener('resize',schedule);
   composer.addEventListener('focusin',schedule);composer.addEventListener('focusout',schedule);
@@ -2044,7 +2045,11 @@ async function showCollectorChat(group, state = {}) {
       } else {
         await communityData(supabaseClient.rpc('collector_group_send_tagged',{gid:group.id,message_body:field.value,parent,targets}));
       }
-      if (field.isConnected && currentUser?.id === viewer) await showCollectorChat(group,{limit,followLatest:true});
+      if (field.isConnected && currentUser?.id === viewer) {
+        field.value=''; selected.clear(); parent=null; replyPreview=''; replyBar.hidden=true;
+        field.placeholder='Message the group…'; attachment=null;renderAttachment();
+        followBottom=true; await loadThread(true);
+      }
     } catch { status.textContent='Couldn’t send. Your message is still here.'; }
     finally {send.disabled=attach.disabled=remove.disabled=false;field.disabled=false;}
   },'communityPrimary');
@@ -2103,7 +2108,13 @@ async function showCollectorChat(group, state = {}) {
   lifecycleObserver.observe(panel,{childList:true});
   lifecycleObserver.observe(communityNode('groupsPanel'),{attributes:true,attributeFilter:['hidden']});
   lifecycleObserver.observe(communityNode('newsScreen'),{attributes:true,attributeFilter:['class']});
-  try {
+  let newest=null, loadingThread=false, olderButton=null;
+  const refresh=communityButton('Show new messages',()=>loadThread(true));
+  refresh.hidden=true;viewport.after(refresh);
+  async function loadThread(forceBottom=false){
+    if(loadingThread || !rows.isConnected || currentUser?.id!==viewer)return;
+    loadingThread=true;
+    try {
     const {data} = await communityData(supabaseClient.from('collector_group_messages')
       .select('id,body,photo_path,reply_to,created_at,profile_id,community_profiles(id,display_name,avatar_style,avatar_initials)')
       .eq('group_id',group.id).order('created_at',{ascending:false}).order('id',{ascending:false}).limit(limit + 1));
@@ -2118,13 +2129,14 @@ async function showCollectorChat(group, state = {}) {
     const signedPhotos=photoPaths.length ? await supabaseClient.storage.from('bullion-group-photos').createSignedUrls(photoPaths,120) : {data:[]};
     if (!rows.isConnected || currentUser?.id!==viewer) return;
     const photoUrls=new Map((signedPhotos.data||[]).filter(p=>p.signedUrl).map(p=>[p.path,p.signedUrl]));
+    const nextRows=document.createDocumentFragment();
     let previousDay = '';
     for (const message of data.reverse()) {
       const date = new Date(message.created_at);
       const day = date.toLocaleDateString();
       if (day !== previousDay) {
         const today = new Date().toLocaleDateString();
-        rows.append(communityElement('div','communityChatDay',day === today ? 'Today' : date.toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'})));
+        nextRows.append(communityElement('div','communityChatDay',day === today ? 'Today' : date.toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'})));
         previousDay = day;
       }
       const row = communityElement('article','communityPostBody communityGroupMessage');
@@ -2172,16 +2184,22 @@ async function showCollectorChat(group, state = {}) {
       if (message.profile_id===currentUser?.id || ['owner','leader'].includes(roles.get(currentUser?.id))) {
         menu.append(communityButton('Remove message',async () => {
           if (!window.confirm('Remove this message?')) return;
-          try { await communityData(supabaseClient.rpc('collector_group_remove_message',{mid:message.id})); if(row.isConnected && currentUser?.id === viewer) await showCollectorChat(group,{...snapshot(),followLatest:true}); }
+          try { await communityData(supabaseClient.rpc('collector_group_remove_message',{mid:message.id})); if(row.isConnected && currentUser?.id === viewer) {followBottom=true;await loadThread(true);} }
           catch { status.textContent='Couldn’t remove this message.'; }
         }));
       }
       footer.append(menu); row.append(footer);
-      rows.append(row);
+      nextRows.append(row);
     }
-    if (!data.length) status.textContent='Start the conversation.';
-    const newest = data.at(-1)?.id;
-    if (!state.keepPosition) pinBottom();
+    const oldTop=viewport.scrollTop;
+    if(forceBottom)followBottom=true;
+    rows.replaceChildren(nextRows);
+    status.textContent=data.length?'':'Start the conversation.';
+    newest=data.at(-1)?.id;
+    olderButton?.remove();olderButton=null;
+    refresh.hidden=true;
+    if(followBottom){viewport.scrollTop=viewport.scrollHeight;pinBottom();}
+    else viewport.scrollTop=oldTop;
     if (hasOlder) {
       const older = communityButton('Load older messages',async () => {
         if (currentUser?.id !== viewer || !rows.isConnected) return;
@@ -2193,13 +2211,14 @@ async function showCollectorChat(group, state = {}) {
           if(nextViewport)nextViewport.scrollTop+=row.getBoundingClientRect().top-nextViewport.getBoundingClientRect().top;
         }
       });
-      rows.before(older);
+      olderButton=older;rows.before(older);
     }
-    const refresh = communityButton('Show new messages',async () => {
-      if (currentUser?.id === viewer && rows.isConnected && !send.disabled && !preparingPhoto) await showCollectorChat(group,{...snapshot(),followLatest:true});
-    });
-    refresh.hidden=true;
-    viewport.after(refresh);
+    if(followBottom){viewport.scrollTop=viewport.scrollHeight;pinBottom();}
+    void communityData(supabaseClient.rpc('collector_group_action',{gid:group.id,action:'read'})).catch(()=>{});
+    }catch{status.textContent='Couldn’t refresh this conversation. Try again.';refresh.hidden=false;}
+    finally{loadingThread=false;}
+  }
+  await loadThread(!state.keepPosition);
     async function checkUpdates() {
       if (!rows.isConnected || communityNode('groupsPanel').hidden || !communityNode('newsScreen').classList.contains('show') || currentUser?.id !== viewer) return;
       try {
@@ -2210,8 +2229,7 @@ async function showCollectorChat(group, state = {}) {
             const nearLatest=viewport.scrollHeight-viewport.scrollTop-viewport.clientHeight<100;
             const busy=preparingPhoto || send.disabled || attachment || parent || field.value.trim() || composer.contains(document.activeElement) || document.querySelector('dialog[open]') || rows.querySelector('details[open]');
             if (nearLatest && !busy && !document.hidden && !communityNode('groupsPanel').hidden && communityNode('newsScreen').classList.contains('show')) {
-              await showCollectorChat(group,{...snapshot(),followLatest:true});
-              return;
+              await loadThread(true);
             }
             refresh.hidden=false;
           }
@@ -2220,8 +2238,6 @@ async function showCollectorChat(group, state = {}) {
       if (rows.isConnected && currentUser?.id === viewer) setTimeout(checkUpdates,5000);
     }
     setTimeout(checkUpdates,5000);
-    await communityData(supabaseClient.rpc('collector_group_action',{gid:group.id,action:'read'}));
-  } catch { status.textContent='Couldn’t load this conversation.'; }
 }
 
 function reportCollectorGroup(group,messageId=null) {
