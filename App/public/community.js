@@ -1906,7 +1906,9 @@ async function showCollectorChat(group, state = {}) {
   const header = communityElement('div','communityChatHeader');
   header.append(communityButton('‹',() => showCollectorGroups()),communityElement('h3','',group.name),communityButton('ⓘ',() => showCollectorGroupInfo(group)));
   header.firstElementChild.setAttribute('aria-label','My groups'); header.lastElementChild.setAttribute('aria-label','Group info');
-  panel.replaceChildren(header,rows,status,composer);
+  const viewport=communityElement('div','communityChatViewport');
+  viewport.append(rows);
+  panel.replaceChildren(header,viewport,status,composer);
   try {
     const {data} = await communityData(supabaseClient.from('collector_group_messages')
       .select('id,body,photo_path,reply_to,created_at,profile_id,community_profiles(id,display_name,avatar_style,avatar_initials)')
@@ -1980,12 +1982,12 @@ async function showCollectorChat(group, state = {}) {
     }
     if (!data.length) status.textContent='Start the conversation.';
     const newest = data.at(-1)?.id;
-    if (state.followLatest && newest) communityNode('group-message-'+newest)?.scrollIntoView({block:'end'});
+    if (!state.keepPosition) viewport.scrollTop=viewport.scrollHeight;
     if (hasOlder) {
       const older = communityButton('Load older messages',async () => {
         if (currentUser?.id !== viewer || !rows.isConnected) return;
         const anchor = data[0]?.id;
-        await showCollectorChat(group,{...snapshot(),limit:limit+100});
+        await showCollectorChat(group,{...snapshot(),limit:limit+100,keepPosition:true});
         const row = anchor && communityNode('group-message-'+anchor);
         if (row && currentUser?.id === viewer) row.scrollIntoView({block:'start'});
       });
@@ -1995,7 +1997,7 @@ async function showCollectorChat(group, state = {}) {
       if (currentUser?.id === viewer && rows.isConnected && !send.disabled && !preparingPhoto) await showCollectorChat(group,{...snapshot(),followLatest:true});
     });
     refresh.hidden=true;
-    rows.after(refresh);
+    viewport.after(refresh);
     async function checkUpdates() {
       if (!rows.isConnected || communityNode('groupsPanel').hidden || !communityNode('newsScreen').classList.contains('show') || currentUser?.id !== viewer) return;
       try {
@@ -2003,8 +2005,7 @@ async function showCollectorChat(group, state = {}) {
           const result=await supabaseClient.from('collector_group_messages').select('id').eq('group_id',group.id).order('created_at',{ascending:false}).order('id',{ascending:false}).limit(1);
           if (!rows.isConnected || currentUser?.id !== viewer) return;
           if (!result.error && result.data[0]?.id !== newest) {
-            const last=rows.lastElementChild?.getBoundingClientRect();
-            const nearLatest=!last || (last.bottom>=0 && last.bottom<=window.innerHeight+80);
+            const nearLatest=viewport.scrollHeight-viewport.scrollTop-viewport.clientHeight<100;
             const busy=preparingPhoto || send.disabled || attachment || parent || field.value.trim() || composer.contains(document.activeElement) || document.querySelector('dialog[open]') || rows.querySelector('details[open]');
             if (nearLatest && !busy && !document.hidden && !communityNode('groupsPanel').hidden && communityNode('newsScreen').classList.contains('show')) {
               await showCollectorChat(group,{...snapshot(),followLatest:true});
@@ -2037,10 +2038,10 @@ function renderGroupReports(reports) {
   for(const report of reports) {
     const card=communityElement('article','communityPostBody');
     card.append(communityElement('strong','',report.group_name));
-    if(report.message_body) card.append(communityElement('p','',report.message_body));
+    if(report.message_id) card.append(communityElement('p','',report.message_body || 'Picture message'));
     card.append(communityElement('p','','Reason: '+report.reason));
     for (const remove of [false,true]) {
-      const label=remove?(report.message_body?'Remove message':'Remove group'):'Resolve report';
+      const label=remove?(report.message_id?'Remove message':'Remove group'):'Resolve report';
       card.append(communityButton(label,async () => {
         if(remove && !window.confirm(label+' from '+report.group_name+'?')) return;
         try {
