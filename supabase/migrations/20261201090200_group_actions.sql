@@ -63,7 +63,7 @@ begin
   update public.collector_group_invites set status='declined',sent_at=now() where group_id=gid and profile_id=me and status='pending';
  elsif action='join' then
   if exists(select 1 from public.collector_group_bans where group_id=gid and profile_id=me) or
-   (private_group and not exists(select 1 from public.collector_group_invites i where i.group_id=gid and i.profile_id=me and i.status='pending' and not exists(select 1 from public.community_blocks b where (b.blocker_id,b.blocked_id) in ((me,i.sender_id),(i.sender_id,me))))) then raise exception 'Group unavailable'; end if;
+   (private_group and not exists(select 1 from public.collector_group_invites i where i.group_id=gid and i.profile_id=me and i.status='pending' and exists(select 1 from public.collector_group_members sender where sender.group_id=gid and sender.profile_id=i.sender_id and sender.role in ('owner','leader')) and not exists(select 1 from public.community_blocks b where (b.blocker_id,b.blocked_id) in ((me,i.sender_id),(i.sender_id,me))))) then raise exception 'Group unavailable'; end if;
   insert into public.collector_group_members(group_id,profile_id,role) values(gid,me,'member') on conflict do nothing;
   delete from public.collector_group_invites where group_id=gid and profile_id=me;
  elsif my_role is null then raise exception 'Membership required';
