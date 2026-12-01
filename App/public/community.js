@@ -1740,8 +1740,14 @@ function groupActionButton(group,label,action,target,done) {
   return button;
 }
 
-function createCollectorGroup() {
+async function createCollectorGroup() {
   if (!communitySignIn('create a group')) return;
+  const viewer = currentUser.id;
+  try {
+    const {data:profile} = await communityData(supabaseClient.from('community_profiles').select('id').eq('id',viewer).maybeSingle());
+    if (currentUser?.id !== viewer) return;
+    if (!profile) { openBullionNewsSection('community'); editBullionProfile(viewer,null); return; }
+  } catch { window.alert('Couldn’t load your Community profile.'); return; }
   const name = communityElement('input'), bio = communityElement('textarea'), topic = communityElement('input'), initials = communityElement('input');
   name.required = true;
   name.maxLength = 64; bio.maxLength = 160; topic.maxLength = 40; initials.maxLength = 3;
@@ -1787,7 +1793,7 @@ async function showCollectorChat(group) {
     const {data} = await communityData(supabaseClient.from('collector_group_messages')
       .select('id,body,reply_to,created_at,profile_id,community_profiles(id,display_name,avatar_style,avatar_initials)')
       .eq('group_id',group.id).order('created_at',{ascending:false}).order('id',{ascending:false}).limit(100));
-    const ids = [...new Set(data.map(m=>m.profile_id))];
+    const ids = [...new Set([currentUser?.id,...data.map(m=>m.profile_id)].filter(Boolean))];
     const members = ids.length ? (await communityData(supabaseClient.from('collector_group_members').select('profile_id,role').eq('group_id',group.id).in('profile_id',ids))).data : [];
     const roles = new Map(members.map(m=>[m.profile_id,m.role]));
     if (!rows.isConnected) return;
@@ -1804,9 +1810,37 @@ async function showCollectorChat(group) {
       if(original) row.append(communityButton('To '+(original.community_profiles?.display_name || 'collector'),() => communityNode('group-message-'+original.id)?.scrollIntoView({block:'center'}),'communityProfileAction'));
       row.append(communityElement('p','',message.body),communityElement('small','',new Date(message.created_at).toLocaleString()),
         communityButton('Reply',()=>{parent=message.id; field.placeholder='Reply to '+name+'…'; cancel.hidden=false; field.focus();},'communityProfileAction'));
+      if (message.profile_id===currentUser?.id || ['owner','leader'].includes(roles.get(currentUser?.id))) {
+        const menu=communityOptions('Message actions');
+        menu.append(communityButton('Remove message',async () => {
+          if (!window.confirm('Remove this message?')) return;
+          try { await communityData(supabaseClient.rpc('collector_group_remove_message',{mid:message.id})); if(row.isConnected) await showCollectorChat(group); }
+          catch { status.textContent='Couldn’t remove this message.'; }
+        }));
+        row.append(menu);
+      }
       rows.append(row);
     }
     if (!data.length) status.textContent='Start the conversation.';
+    const newest = data.at(-1)?.id;
+    const viewer = currentUser?.id;
+    const refresh = communityButton('Show new messages',async () => {
+      const draft = field.value;
+      await showCollectorChat(group);
+      const next = panel.querySelector('textarea');
+      if(next && viewer===currentUser?.id) next.value=draft;
+    });
+    refresh.hidden=true;
+    rows.after(refresh);
+    async function checkUpdates() {
+      if (!rows.isConnected || communityNode('groupsPanel').hidden || !communityNode('newsScreen').classList.contains('show') || currentUser?.id !== viewer) return;
+      if (!document.hidden) {
+        const result=await supabaseClient.from('collector_group_messages').select('id').eq('group_id',group.id).order('created_at',{ascending:false}).order('id',{ascending:false}).limit(1);
+        if (!result.error && result.data[0]?.id !== newest) refresh.hidden=false;
+      }
+      if (refresh.hidden) setTimeout(checkUpdates,10000);
+    }
+    setTimeout(checkUpdates,10000);
     await communityData(supabaseClient.rpc('collector_group_action',{gid:group.id,action:'read'}));
   } catch { status.textContent='Couldn’t load this conversation.'; }
 }
