@@ -1617,6 +1617,8 @@ async function showCollectorGroups(filter = 'My groups', inviteView='received') 
   const intro=communityElement('div','communityGroupsIntro');
   const disclaimer=communityElement('p','','Connect with fellow bullion collectors. Keep discussions respectful, bullion-related and free of financial solicitation.');
   const resources=communityNode('communityPanel').querySelector('.communityResources')?.cloneNode(true) || communityElement('div','communityResources');
+  const support=resources.querySelector('a[href="support.html"],a[href^="support.html?"]');
+  if(support)support.href='support.html?from=groups';
   intro.append(disclaimer,resources);
   const toolbar=communityElement('div','communityToolbar communityGroupsToolbar');
   const review=communityButton('Review queue',()=>openBullionNewsSection('review'),'communitySecondary');
@@ -1726,24 +1728,37 @@ async function showCollectorGroups(filter = 'My groups', inviteView='received') 
         (!topic.value || (group.topic || '').trim().toLowerCase() === topic.value) &&
         (!needle || [group.name,group.bio,group.topic].some(value => (value || '').toLowerCase().includes(needle))));
       for (const group of matches) {
-        const card = communityElement('article','communityPost communityGroupCard');
-        const body = communityElement('div','communityPostBody');
-        const identity = communityElement('div','communityGroupIdentity');
-        identity.append(communityAvatar({display_name:group.name,avatar_style:group.finish,avatar_initials:group.initials}),communityElement('h3','',group.name));
-        const meta = communityElement('div','communityGroupMeta');
-        meta.append(communityElement('span','communityPostCategory',group.is_private?'Private':'Public'));
-        if (group.topic) meta.append(communityElement('span','communityPostCategory',group.topic));
-        const actions = communityElement('div','communityGroupActions');
-        body.append(identity,meta);
+        const card=communityElement('article','communityPost communityGroupCard communityGroupListing');
+        card.dataset.finish=group.finish||'classic';
+        const body=communityElement('div','communityPostBody');
+        const identity=communityElement('div','communityGroupIdentity');
+        const titleBlock=communityElement('div','communityGroupListingTitle');
+        const title=communityElement('h3','',group.name);
+        const meta=communityElement('div','communityGroupMeta');
+        const privacy=group.is_private?'Private':'Public';
+        const subject=(group.topic||'').trim();
+        const privacyLabel=communityElement('span','communityGroupListingPrivacy');
+        const icon=document.createElementNS('http://www.w3.org/2000/svg','svg');
+        icon.setAttribute('viewBox','0 0 24 24');icon.setAttribute('aria-hidden','true');
+        const path=document.createElementNS('http://www.w3.org/2000/svg','path');
+        path.setAttribute('d',group.is_private?'M6 11h12v10H6zM8 11V7a4 4 0 0 1 8 0v4':'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18ZM3 12h18M12 3c-5 5-5 13 0 18m0-18c5 5 5 13 0 18');
+        path.setAttribute('fill','none');path.setAttribute('stroke','currentColor');path.setAttribute('stroke-width','1.7');path.setAttribute('stroke-linejoin','round');icon.append(path);
+        privacyLabel.append(icon,document.createTextNode(privacy+(subject&&subject.toLowerCase()!==privacy.toLowerCase()?' · '+subject:'')));
+        meta.append(privacyLabel);
+        titleBlock.append(title,meta);
+        identity.append(communityAvatar({display_name:group.name,avatar_style:group.finish,avatar_initials:group.initials}),titleBlock);
+        const actions=communityElement('div','communityGroupActions');
+        body.append(identity);
         if (group.bio) body.append(communityElement('p','',group.bio));
         if (roles.has(group.id)) {
           const role = roles.get(group.id);
-          meta.append(communityElement('span','communityPostCategory',role[0].toUpperCase()+role.slice(1)));
+          const roleLabel=communityElement('span','communityGroupMemberRole',role[0].toUpperCase()+role.slice(1));roleLabel.dataset.role=role;identity.append(roleLabel);
           const activity = byGroup.get(group.id);
           if (activity?.unread) meta.append(communityElement('span','communityPostCategory',activity.unread+' unread'));
           if (activity?.muted) meta.append(communityElement('span','communityPostCategory','Muted'));
-          actions.append(communityButton('Open chat', () => showCollectorChat(group),'communityPrimary'),
-            communityButton('ⓘ Group info', () => showCollectorGroupInfo(group)));
+          const info=communityButton('ⓘ',()=>showCollectorGroupInfo(group),'communityGroupListingInfo');
+          info.setAttribute('aria-label','Group info: '+group.name);
+          actions.append(communityButton('Open chat',()=>showCollectorChat(group),'communityPrimary'),info);
         } else {
           const join = groupActionButton(group,filter === 'Invitations' ? 'Accept invitation' : 'Join group','join',null,() => showCollectorChat(group));
           join.classList.add('communityPrimary');
