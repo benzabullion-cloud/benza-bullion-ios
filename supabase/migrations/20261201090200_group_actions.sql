@@ -32,7 +32,7 @@ create policy my_group_invites on public.collector_group_invites for select to a
 create policy invited_group_preview on public.collector_groups for select to authenticated using(exists(
  select 1 from public.collector_group_invites i where i.group_id=id and i.profile_id=(select auth.uid()) and i.status='pending'));
 create policy member_chat on public.collector_group_messages for select to authenticated using(public.collector_group_has_membership(group_id)
- and not exists(select 1 from public.community_blocks b where (b.blocker_id,b.blocked_id) in (((select auth.uid()),collector_group_messages.profile_id),(collector_group_messages.profile_id,(select auth.uid())))));
+ and not benza_community_private.is_blocked(collector_group_messages.profile_id));
 create function benza_community_private.group_text_allowed(t text) returns boolean language sql immutable set search_path='' as $$
  select t !~* '\m(kill[[:space:][:punct:]]+yourself|go[[:space:][:punct:]]+die|i[[:space:][:punct:]]+will[[:space:][:punct:]]+(kill|rape)[[:space:][:punct:]]+you|fuck(ing|er|ers)?|motherfuck(er|ers|ing)?|cunt(s)?)\M'
 $$;
