@@ -568,3 +568,14 @@ html.collectorChatActive body:has(#newsScreen.show #groupsPanel:not([hidden]) .c
 #groupsBody .communityGroupListing .communityGroupActions{display:flex;gap:6px;padding:10px 12px 12px}
 #groupsBody .communityGroupListing .communityGroupActions>button{min-height:44px;flex:1;font-size:13px}
 #groupsBody .communityGroupListing .communityGroupActions>.communityGroupListingInfo{flex:0 0 44px;width:44px;min-width:44px;padding:0;font-size:22px;display:grid;place-items:center}
+
+/* Shared metallic accents across Community posts and Groups listings. */
+#communityPanel .communityPostHead{--post-accent:var(--gold);background:linear-gradient(120deg,color-mix(in srgb,var(--post-accent) 10%,var(--surface)),var(--surface))}
+#communityPanel .communityPostHead:has(.communityPostCategory[data-metal="silver"]),
+#communityPanel .communityDiscussion .communityPostHead:has(.communityAvatar[data-metal="silver"]){--post-accent:#9ca5b5}
+#communityPanel .communityPostHead:has(.communityPostCategory[data-metal="platinum"]),
+#communityPanel .communityDiscussion .communityPostHead:has(.communityAvatar[data-metal="platinum"]){--post-accent:#a8b8c0}
+#communityPanel .communityPostHead:has(.communityPostCategory[data-metal="palladium"]),
+#communityPanel .communityDiscussion .communityPostHead:has(.communityAvatar[data-metal="palladium"]){--post-accent:#a2a8c5}
+#communityPanel .communityPostHead:has(.communityPostCategory[data-metal="copper"]),
+#communityPanel .communityDiscussion .communityPostHead:has(.communityAvatar[data-metal="copper"]){--post-accent:#bc784e}
