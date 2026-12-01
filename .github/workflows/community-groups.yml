@@ -1,0 +1,54 @@
+name: Community Groups regression
+on:
+  push:
+    branches:
+      - feature/community-groups
+    paths:
+      - 'App/public/community.js'
+      - 'App/public/community.css'
+      - 'App/public/index.html'
+      - 'supabase/migrations/**'
+      - 'supabase/tests/group_*.sql'
+      - 'supabase/functions/benza-price-alerts/**'
+      - 'tests/groups-database.cjs'
+      - 'tests/community-database.cjs'
+      - '.github/workflows/community-groups.yml'
+  pull_request:
+    paths:
+      - 'App/public/community.js'
+      - 'App/public/community.css'
+      - 'App/public/index.html'
+      - 'supabase/migrations/**'
+      - 'supabase/tests/group_*.sql'
+      - 'supabase/functions/benza-price-alerts/**'
+      - 'tests/groups-database.cjs'
+      - 'tests/community-database.cjs'
+      - '.github/workflows/community-groups.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  groups:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Check JavaScript syntax
+        run: |
+          node --check App/public/community.js
+          node --check tests/groups-database.cjs
+      - name: Install isolated PostgreSQL test runtime
+        run: npm install --no-save --ignore-scripts @electric-sql/pglite@0.5.8
+      - name: Verify existing Community
+        run: node tests/community-database.cjs
+      - name: Verify Groups schema and behavior
+        if: ${{ !cancelled() }}
+        run: node tests/groups-database.cjs
+      - name: Typecheck notification worker
+        if: ${{ !cancelled() }}
+        run: npx --yes deno@2.5.6 check supabase/functions/benza-price-alerts/index.ts
