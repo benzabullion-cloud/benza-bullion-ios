@@ -1716,6 +1716,7 @@ async function showCollectorGroupInfo(group) {
     panel.insertBefore(groupActionButton(group,preference.muted ? 'Unmute group' : 'Mute group',preference.muted ? 'unmute' : 'mute',null,() => showCollectorGroupInfo(group)),heading);
     panel.insertBefore(communityButton('Report group',() => reportCollectorGroup(group)),heading);
     if (myRole === 'owner' || myRole === 'leader') panel.insertBefore(communityButton('Invite collector', () => inviteCollector(group)),heading);
+    if (myRole === 'owner') panel.insertBefore(communityButton('Edit group', () => editCollectorGroup(group)),heading);
     if (myRole && myRole !== 'owner') panel.append(groupActionButton(group,'Leave group','leave',null,() => showCollectorGroups()));
     heading.textContent = 'Members (' + members.length + ')';
     search.oninput = () => {
@@ -1776,6 +1777,32 @@ async function createCollectorGroup() {
     await communityData(supabaseClient.rpc('collector_group_create',{group_name:name.value,group_bio:bio.value,group_topic:topic.value,private_group:privacy.selectedIndex===0,avatar_finish:finish.value,avatar_initials:initials.value}));
     await showCollectorGroups('Created by me');
   });
+}
+
+async function editCollectorGroup(group) {
+  const viewer = currentUser?.id;
+  if (!viewer) return;
+  try {
+    const {data: latest} = await communityData(supabaseClient.from('collector_groups')
+      .select('id,name,bio,topic,is_private,finish,initials,creator_id').eq('id',group.id).single());
+    if (currentUser?.id !== viewer) return;
+    const name = communityElement('input'), bio = communityElement('textarea'), topic = communityElement('input'), initials = communityElement('input');
+    name.required = true;
+    name.maxLength = 64; bio.maxLength = 160; topic.maxLength = 40; initials.maxLength = 3;
+    name.value = latest.name; bio.value = latest.bio || ''; topic.value = latest.topic || ''; initials.value = latest.initials || '';
+    const privacy = communitySelect(['Private · invite only','Public · anyone can join']);
+    privacy.selectedIndex = latest.is_private ? 0 : 1;
+    const finish = communitySelect(['classic',...communityAvatarMetals],v => v[0].toUpperCase()+v.slice(1));
+    finish.value = latest.finish || 'classic';
+    const fields = [['Group name',name],['Privacy',privacy],['Bio (optional)',bio],['Subject (optional)',topic],['Avatar finish',finish],['Initials (optional)',initials]];
+    openCommunityDialog('Edit group',fields.map(([label,input]) => communityFormField(label,input)),'Save changes',async () => {
+      if (currentUser?.id !== viewer) throw Error('Account changed');
+      const privateGroup = privacy.selectedIndex === 0;
+      if (latest.is_private && !privateGroup && !window.confirm('Make this group public? Anyone can discover and join it.')) throw Error('Cancelled');
+      await communityData(supabaseClient.rpc('collector_group_edit',{gid:group.id,group_name:name.value,group_bio:bio.value,group_topic:topic.value,private_group:privateGroup,avatar_finish:finish.value,avatar_initials:initials.value}));
+      if (currentUser?.id === viewer) await showCollectorGroupInfo({...latest,name:name.value.trim(),bio:bio.value.trim(),topic:topic.value.trim(),is_private:privateGroup,finish:finish.value,initials:initials.value.trim().toUpperCase()});
+    });
+  } catch { window.alert('Couldn’t load group settings.'); }
 }
 
 function inviteCollector(group) {
