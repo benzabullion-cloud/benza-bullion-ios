@@ -2004,13 +2004,15 @@ function bindCollectorChatViewport(composer,thread){
     if(!active()){cleanup();return;}
     const h=visual?.height||window.innerHeight;
     const focused=composer.contains(document.activeElement) && document.activeElement?.matches('textarea,input:not([type=file])');
-    if(!focused)restingHeight=Math.max(h,window.innerHeight);
-    const keyboard=(focused || root.classList.contains('collectorChatKeyboard')) && restingHeight-h>100;
+    const keyboard=restingHeight-h>100;
+    if(!keyboard&&!focused)restingHeight=h;
     const near=thread.scrollHeight-thread.scrollTop-thread.clientHeight<80;
     root.classList.toggle('collectorChatKeyboard',keyboard);
     screen.style.setProperty('--collector-chat-height',h+'px');
-    screen.style.setProperty('--collector-chat-top','0px');
-    screen.scrollTop=0;
+    // iOS pans the visual viewport to reveal focused inputs; follow that
+    // viewport instead of leaving the fixed overlay above the visible area.
+    screen.style.setProperty('--collector-chat-top',(visual?.offsetTop||0)+'px');
+    if(screen.scrollTop!==0)screen.scrollTop=0;
     if(near)thread.scrollTop=thread.scrollHeight;
   };
   const schedule=()=>{cancelAnimationFrame(raf);raf=requestAnimationFrame(update);};
@@ -2032,7 +2034,7 @@ function bindCollectorChatViewport(composer,thread){
   observer.observe(screen,{attributes:true,attributeFilter:['class']});
   observer.observe(communityNode('groupsPanel'),{attributes:true,attributeFilter:['hidden']});
   observer.observe(communityNode('groupsBody'),{childList:true});
-  schedule();
+  update();
 }
 
 async function showCollectorChat(group, state = {}) {
