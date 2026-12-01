@@ -1996,7 +1996,14 @@ async function showCollectorChat(group, state = {}) {
   replyBar.append(replyLabel,cancel); replyBar.hidden = !parent;
   const fileInput = communityElement('input');
   fileInput.type='file'; fileInput.accept='image/*'; fileInput.hidden=true;
-  const attach = communityButton('＋', () => fileInput.click(),'communityChatAttach');
+  const attach = communityButton('', () => fileInput.click(),'communityChatAttach');
+  const attachIcon=document.createElementNS('http://www.w3.org/2000/svg','svg');
+  attachIcon.setAttribute('viewBox','0 0 24 24');attachIcon.setAttribute('aria-hidden','true');
+  attachIcon.setAttribute('width','24');attachIcon.setAttribute('height','24');
+  const attachPath=document.createElementNS('http://www.w3.org/2000/svg','path');
+  attachPath.setAttribute('d','M12 5v14M5 12h14');
+  attachPath.setAttribute('fill','none');attachPath.setAttribute('stroke','currentColor');attachPath.setAttribute('stroke-width','2');
+  attachPath.setAttribute('stroke-linecap','round');attachIcon.append(attachPath);attach.append(attachIcon);
   attach.setAttribute('aria-label','Attach a photo');
   const preview = communityElement('div','communityChatAttachmentPreview');
   const thumb = communityElement('img'); thumb.alt='Selected photo';
@@ -2059,6 +2066,43 @@ async function showCollectorChat(group, state = {}) {
   viewport.append(rows);
   panel.replaceChildren(header,viewport,status,composer);
   bindCollectorChatViewport(composer,viewport);
+  // Follow the latest message across asynchronous image decoding and keyboard resizing.
+  let followBottom=!state.keepPosition;
+  let lastScrollTop=0;
+  let previousHeight=0;
+  let scrollFrame=0;
+  const pinBottom=()=>{
+    cancelAnimationFrame(scrollFrame);
+    scrollFrame=requestAnimationFrame(()=>{
+      if(!viewport.isConnected || !followBottom)return;
+      viewport.scrollTop=viewport.scrollHeight;
+      lastScrollTop=viewport.scrollTop;
+      previousHeight=viewport.scrollHeight;
+    });
+  };
+  viewport.addEventListener('scroll',()=>{
+    const top=viewport.scrollTop;
+    if(top<lastScrollTop-4 && viewport.scrollHeight===previousHeight &&
+      viewport.scrollHeight-top-viewport.clientHeight>100)followBottom=false;
+    else if(viewport.scrollHeight-top-viewport.clientHeight<60)followBottom=true;
+    lastScrollTop=top;previousHeight=viewport.scrollHeight;
+  },{passive:true});
+  let touchY=null;
+  viewport.addEventListener('touchstart',e=>{touchY=e.touches[0]?.clientY??null;},{passive:true});
+  viewport.addEventListener('touchmove',e=>{
+    if(touchY!==null && e.touches[0]?.clientY>touchY+8)followBottom=false;
+  },{passive:true});
+  viewport.addEventListener('wheel',e=>{if(e.deltaY<0)followBottom=false;},{passive:true});
+  const resizeObserver=new ResizeObserver(pinBottom);
+  resizeObserver.observe(rows);resizeObserver.observe(viewport);
+  const lifecycleObserver=new MutationObserver(()=>{
+    if(!viewport.isConnected || communityNode('groupsPanel').hidden || !communityNode('newsScreen').classList.contains('show')){
+      resizeObserver.disconnect();lifecycleObserver.disconnect();cancelAnimationFrame(scrollFrame);
+    }
+  });
+  lifecycleObserver.observe(panel,{childList:true});
+  lifecycleObserver.observe(communityNode('groupsPanel'),{attributes:true,attributeFilter:['hidden']});
+  lifecycleObserver.observe(communityNode('newsScreen'),{attributes:true,attributeFilter:['class']});
   try {
     const {data} = await communityData(supabaseClient.from('collector_group_messages')
       .select('id,body,photo_path,reply_to,created_at,profile_id,community_profiles(id,display_name,avatar_style,avatar_initials)')
@@ -2099,7 +2143,7 @@ async function showCollectorChat(group, state = {}) {
       timestamp.title = date.toLocaleString();
       if(message.photo_path) {
         const url=photoUrls.get(message.photo_path);
-        if(url){const photo=communityElement('img'); photo.alt='Group photo'; photo.loading='lazy'; photo.src=url;
+        if(url){const photo=communityElement('img'); photo.alt='Group photo'; photo.loading='eager'; photo.decoding='async'; photo.addEventListener('load',pinBottom,{once:true}); photo.src=url;
           const button=communityButton('',()=>openCommunityPhoto(photo),'communityGroupPhoto'); button.setAttribute('aria-label','Enlarge group photo');button.append(photo);row.append(button);
         } else row.append(communityElement('small','','Photo unavailable'));
       }
@@ -2128,7 +2172,7 @@ async function showCollectorChat(group, state = {}) {
       if (message.profile_id===currentUser?.id || ['owner','leader'].includes(roles.get(currentUser?.id))) {
         menu.append(communityButton('Remove message',async () => {
           if (!window.confirm('Remove this message?')) return;
-          try { await communityData(supabaseClient.rpc('collector_group_remove_message',{mid:message.id})); if(row.isConnected && currentUser?.id === viewer) await showCollectorChat(group,snapshot()); }
+          try { await communityData(supabaseClient.rpc('collector_group_remove_message',{mid:message.id})); if(row.isConnected && currentUser?.id === viewer) await showCollectorChat(group,{...snapshot(),followLatest:true}); }
           catch { status.textContent='Couldn’t remove this message.'; }
         }));
       }
@@ -2137,14 +2181,17 @@ async function showCollectorChat(group, state = {}) {
     }
     if (!data.length) status.textContent='Start the conversation.';
     const newest = data.at(-1)?.id;
-    if (!state.keepPosition) viewport.scrollTop=viewport.scrollHeight;
+    if (!state.keepPosition) pinBottom();
     if (hasOlder) {
       const older = communityButton('Load older messages',async () => {
         if (currentUser?.id !== viewer || !rows.isConnected) return;
         const anchor = data[0]?.id;
         await showCollectorChat(group,{...snapshot(),limit:limit+100,keepPosition:true});
         const row = anchor && communityNode('group-message-'+anchor);
-        if (row && currentUser?.id === viewer) row.scrollIntoView({block:'start'});
+        if (row && currentUser?.id === viewer) {
+          const nextViewport=row.closest('.communityChatViewport');
+          if(nextViewport)nextViewport.scrollTop+=row.getBoundingClientRect().top-nextViewport.getBoundingClientRect().top;
+        }
       });
       rows.before(older);
     }
