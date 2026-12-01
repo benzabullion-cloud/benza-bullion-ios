@@ -6441,6 +6441,7 @@ html:not([data-theme="dark"]) .benzaGuestLockCreate{color:#FFFDF8}
   <div class="newsBody">
     <div role="group" class="communityTabs" aria-label="Explore sections">
       <button id="communityGalleryTab" type="button" onclick="openBullionNewsSection('community')" aria-pressed="true">Community</button>
+      <button id="groupsTab" type="button" onclick="openBullionNewsSection('groups')" aria-pressed="false">Groups</button>
       <button id="communityNewsTab" type="button" onclick="openBullionNewsSection('news')" aria-pressed="false">News</button>
     </div>
     <section id="communityPanel" hidden aria-label="Bullion community">
@@ -6482,6 +6483,13 @@ html:not([data-theme="dark"]) .benzaGuestLockCreate{color:#FFFDF8}
       <div id="communityStatus" class="communityStatus" role="status"></div>
       <div id="communityFeed" class="communityFeed"></div>
       <button id="communityMore" class="communitySecondary" type="button" onclick="loadMoreBullionPosts()" hidden>Load more</button>
+    </section>
+    <section id="groupsPanel" hidden aria-label="Collector groups">
+      <h2 class="communityWordmark" aria-label="Benza Bullion Groups">
+        <span class="brand dashboardBrand">benza <span>bullion</span></span>
+        <span class="communityWordmarkSection">Groups</span>
+      </h2>
+      <div id="groupsBody"></div>
     </section>
     <section id="communityMarketNews" aria-label="Market news">
     <h2 class="communityWordmark newsWordmark" aria-label="Benza Bullion News">
