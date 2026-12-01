@@ -1632,7 +1632,34 @@ async function showCollectorGroups(filter = 'My groups') {
     if (filter !== 'Discover' && filter !== 'Invitations') data.sort((a,b) =>
       (byGroup.get(b.id)?.latest || '').localeCompare(byGroup.get(a.id)?.latest || ''));
     if (currentUser?.id !== viewer || !list.isConnected) return;
+    const controls = communityElement('div','communityFilters');
+    const search = communityElement('input');
+    search.type = 'search';
+    search.placeholder = 'Search groups';
+    search.setAttribute('aria-label','Search groups');
+    const topic = communityElement('select');
+    topic.setAttribute('aria-label','Filter groups by subject');
+    const subjects = new Map();
     for (const group of data) {
+      const label = (group.topic || '').trim();
+      if (label && !subjects.has(label.toLowerCase())) subjects.set(label.toLowerCase(),label);
+    }
+    const all = communityElement('option','','All subjects');
+    all.value = ''; topic.append(all);
+    for (const [value,label] of [...subjects].sort((a,b) => a[1].localeCompare(b[1]))) {
+      const option = communityElement('option','',label);
+      option.value = value; topic.append(option);
+    }
+    controls.append(search,topic);
+    panel.insertBefore(controls,list);
+    const render = () => {
+      if (!list.isConnected || currentUser?.id !== viewer) return;
+      list.replaceChildren();
+      const needle = search.value.trim().toLowerCase();
+      const matches = data.filter(group =>
+        (!topic.value || (group.topic || '').trim().toLowerCase() === topic.value) &&
+        (!needle || [group.name,group.bio,group.topic].some(value => (value || '').toLowerCase().includes(needle))));
+      for (const group of matches) {
       const card = communityElement('article','communityPost');
       const body = communityElement('div','communityPostBody');
       body.append(communityAvatar({display_name:group.name,avatar_style:group.finish,avatar_initials:group.initials}),communityElement('h3','',group.name));
@@ -1650,7 +1677,11 @@ async function showCollectorGroups(filter = 'My groups') {
       card.append(body);
       list.append(card);
     }
-    if (!data.length) list.textContent = 'No groups here yet.';
+      if (!matches.length) list.textContent = data.length ? 'No groups match your search.' : 'No groups here yet.';
+    };
+    search.addEventListener('input',render);
+    topic.addEventListener('change',render);
+    render();
   } catch { list.textContent = 'Couldn’t load groups. Try again.'; }
 }
 
