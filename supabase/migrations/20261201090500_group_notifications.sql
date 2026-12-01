@@ -35,6 +35,9 @@ language sql stable security definer set search_path='' as $$
  select i.group_id,i.sender_id,i.profile_id,concat(i.group_id,':',extract(epoch from i.sent_at)),i.sent_at,'group_invite'
  from public.collector_group_invites i join public.community_alert_preferences pref on pref.user_id=i.profile_id
  where i.status='pending' and i.sent_at>=pref.group_invites and i.sent_at>=now()-interval '1 day'
+ and exists(select 1 from public.collector_group_members sender where sender.group_id=i.group_id and sender.profile_id=i.sender_id and sender.role in ('owner','leader'))
+ and not exists(select 1 from public.collector_group_members recipient where recipient.group_id=i.group_id and recipient.profile_id=i.profile_id)
+ and not exists(select 1 from public.collector_group_bans b where b.group_id=i.group_id and b.profile_id=i.profile_id)
  )
  select c.recipient,c.kind,c.key,c.group_id from candidates c where c.actor<>c.recipient
  and not exists(select 1 from public.community_blocks where (blocker_id,blocked_id) in ((c.actor,c.recipient),(c.recipient,c.actor)))
