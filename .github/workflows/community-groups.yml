@@ -11,6 +11,8 @@ on:
       - 'supabase/tests/group_*.sql'
       - 'supabase/functions/benza-price-alerts/**'
       - 'tests/groups-database.cjs'
+      - 'tests/group-photo-migration.sql'
+      - 'supabase/functions/benza-delete-account/**'
       - 'tests/community-database.cjs'
       - '.github/workflows/community-groups.yml'
   pull_request:
@@ -22,6 +24,8 @@ on:
       - 'supabase/tests/group_*.sql'
       - 'supabase/functions/benza-price-alerts/**'
       - 'tests/groups-database.cjs'
+      - 'tests/group-photo-migration.sql'
+      - 'supabase/functions/benza-delete-account/**'
       - 'tests/community-database.cjs'
       - '.github/workflows/community-groups.yml'
   workflow_dispatch:
@@ -52,3 +56,22 @@ jobs:
       - name: Typecheck notification worker
         if: ${{ !cancelled() }}
         run: npx --yes deno@2.5.6 check supabase/functions/benza-price-alerts/index.ts
+      - name: Typecheck account deletion worker
+        if: ${{ !cancelled() }}
+        run: npx --yes deno@2.5.6 check supabase/functions/benza-delete-account/index.ts
+      - name: Generate versioned group photo migration
+        if: ${{ success() }}
+        shell: bash
+        run: |
+          npx --yes supabase@2.72.7 migration new group_photo_attachments
+          target=$(find supabase/migrations -maxdepth 1 -name '*_group_photo_attachments.sql' -print -quit)
+          test -n "$target"
+          cp tests/group-photo-migration.sql "$target"
+          mkdir -p generated-migration
+          cp "$target" generated-migration/
+      - uses: actions/upload-artifact@v4
+        if: ${{ success() }}
+        with:
+          name: group-photo-migration
+          path: generated-migration/*.sql
+          if-no-files-found: error
