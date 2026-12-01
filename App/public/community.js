@@ -167,10 +167,15 @@ async function openCommunityConversation(postId, commentId) {
     openNews('groups');
     if (postId === 'invites') { await showCollectorGroups('Invitations'); return; }
     const viewer = currentUser.id;
-    const {data,error} = await supabaseClient.from('collector_group_members').select('collector_groups(id,name)').eq('profile_id',viewer).eq('group_id',commentId).maybeSingle();
-    if (currentUser?.id !== viewer || communityNode('groupsPanel').hidden) return;
+    const panel = communityNode('groupsBody');
+    const initialView = panel.firstElementChild;
+    const {data,error} = await supabaseClient.from('collector_group_members')
+      .select('collector_groups(id,name,bio,topic,is_private,finish,initials,creator_id)')
+      .eq('profile_id',viewer).eq('group_id',commentId).maybeSingle();
+    if (currentUser?.id !== viewer || communityNode('groupsPanel').hidden ||
+        !communityNode('newsScreen').classList.contains('show') || panel.firstElementChild !== initialView) return;
     if (!error && data?.collector_groups) await showCollectorChat(data.collector_groups);
-    else communityNode('groupsBody').prepend(communityElement('p','communityStatus','This group is unavailable.'));
+    else panel.prepend(communityElement('p','communityStatus','This group is unavailable.'));
     return;
   }
   if (postId === 'profile' && /^[a-f0-9-]{36}$/i.test(commentId)) {
