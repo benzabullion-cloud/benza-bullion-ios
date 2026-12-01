@@ -45,13 +45,14 @@ const id=n=>'00000000-0000-0000-0000-'+String(n).padStart(12,'0');
   '20261201090500_group_notifications.sql',
   '20261201090600_group_mention_picker.sql'
  ]) await db.exec(fs.readFileSync('supabase/migrations/'+migration,'utf8'));
+ await db.exec(fs.readFileSync('tests/group-photo-migration.sql','utf8'));
  try {
   for (let n=1;n<=3;n++) {
    await db.exec(`reset role; set "request.jwt.claim.sub"='${id(n)}'; set role authenticated;
     insert into public.community_profiles(id,display_name) values ('${id(n)}','Group QA ${n}');`);
   }
   await db.exec('reset role');
-  for (const test of ['group_schema_security.sql','group_behavior_security.sql']) {
+  for (const test of ['group_schema_security.sql','group_behavior_security.sql','group_photo_security.sql']) {
    await db.exec(fs.readFileSync('supabase/tests/'+test,'utf8'));
    console.log(test+' passed');
   }
