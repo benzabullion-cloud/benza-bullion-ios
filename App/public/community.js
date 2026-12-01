@@ -1530,12 +1530,13 @@ function reportBullionPost(post) {
   });
 }
 
-function blockBullionCollector(authorId) {
+function blockBullionCollector(authorId, afterBlock = null) {
   if (!communitySignIn('block a collector')) return;
   openCommunityDialog('Block this collector?',
-    [communityElement('p', '', 'Their posts and comments will be hidden and any follows between you will be removed.')], 'Block collector', async () => {
+    [communityElement('p', '', 'Their posts, comments and group messages will be hidden and any follows between you will be removed.')], 'Block collector', async () => {
       const result = await supabaseClient.from('community_blocks').insert({blocker_id:currentUser.id, blocked_id:authorId});
       if (result.error && result.error.code !== '23505') throw result.error;
+      if (afterBlock) await afterBlock();
       return 'Collector blocked.';
     });
 }
@@ -1869,7 +1870,17 @@ async function showCollectorChat(group, state = {}) {
       row.append(communityElement('p','',message.body),communityElement('small','',new Date(message.created_at).toLocaleString()),
         communityButton('Reply',()=>{parent=message.id; field.placeholder='Reply to '+name+'…'; cancel.hidden=false; field.focus();},'communityProfileAction'));
       const menu=communityOptions('Message actions');
-      if (message.profile_id !== currentUser?.id) menu.append(communityButton('Report message',() => reportCollectorGroup(group,message.id)));
+      if (message.profile_id !== currentUser?.id) {
+        menu.append(communityButton('Report message',() => reportCollectorGroup(group,message.id)),
+          communityButton('Block collector',() => blockBullionCollector(message.profile_id,async () => {
+            if (rows.isConnected && currentUser?.id === viewer) {
+              const next = snapshot();
+              if (next.parent === message.id) { next.parent = null; next.placeholder = 'Message the group…'; }
+              next.mentions = next.mentions.filter(([,id]) => id !== message.profile_id);
+              await showCollectorChat(group,next);
+            }
+          })));
+      }
       if (message.profile_id===currentUser?.id || ['owner','leader'].includes(roles.get(currentUser?.id))) {
         menu.append(communityButton('Remove message',async () => {
           if (!window.confirm('Remove this message?')) return;
