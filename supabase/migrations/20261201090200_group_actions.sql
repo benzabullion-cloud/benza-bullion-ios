@@ -76,7 +76,11 @@ begin
   if exists(select 1 from public.collector_group_bans where group_id=gid and profile_id=target) or exists(select 1 from public.community_blocks where (blocker_id,blocked_id) in ((me,target),(target,me))) then raise exception 'Invite unavailable'; end if;
   insert into public.collector_group_invites values(gid,target,me,'pending',now())
   on conflict(group_id,profile_id) do update set status='pending',sender_id=me,sent_at=now()
-  where collector_group_invites.status='declined' and collector_group_invites.sent_at < now()-interval '7 days';
+  where (collector_group_invites.status='declined' and collector_group_invites.sent_at < now()-interval '7 days')
+     or (collector_group_invites.status='pending' and (
+       not exists(select 1 from public.collector_group_members sender where sender.group_id=gid and sender.profile_id=collector_group_invites.sender_id and sender.role in ('owner','leader'))
+       or exists(select 1 from public.community_blocks b where (b.blocker_id,b.blocked_id) in ((target,collector_group_invites.sender_id),(collector_group_invites.sender_id,target)))
+     ));
  elsif action in ('promote','demote','transfer') and my_role='owner' and target<>me and their_role is not null then
   if action='transfer' then update public.collector_group_members set role='leader' where group_id=gid and profile_id=me; end if;
   update public.collector_group_members set role=case action when 'transfer' then 'owner' when 'promote' then 'leader' else 'member' end where group_id=gid and profile_id=target;
