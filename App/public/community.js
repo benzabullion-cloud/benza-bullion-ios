@@ -1610,7 +1610,7 @@ async function resolveBullionReports(postId) {
   }
 }
 
-async function showCollectorGroups(filter = 'My groups') {
+async function showCollectorGroups(filter = 'My groups', inviteView='received') {
   const panel = communityNode('groupsBody');
   const tabs = communityElement('div', 'communityFilters communityGroupTabs');
   const list = communityElement('div', 'communityFeed');
@@ -1624,6 +1624,41 @@ async function showCollectorGroups(filter = 'My groups') {
   if (!viewer) {
     list.append(communityButton('Sign in to use Groups', () => communitySignIn('use Groups')));
     return;
+  }
+  if(filter==='Invitations'){
+    const subnav=communityElement('div','communityInviteTabs');
+    for(const [value,label] of [['received','Received'],['sent','Sent']]){
+      const button=communityButton(label,()=>showCollectorGroups('Invitations',value));
+      button.setAttribute('aria-pressed',String(inviteView===value));subnav.append(button);
+    }
+    panel.insertBefore(subnav,list);
+    if(inviteView==='sent'){
+      try{
+        const {data}=await communityData(supabaseClient.rpc('collector_group_sent_invites'));
+        if(!list.isConnected || currentUser?.id!==viewer)return;
+        subnav.lastElementChild.textContent='Sent ('+data.length+')';
+        if(!data.length)list.textContent='No pending outgoing invitations.';
+        for(const invite of data){
+          const card=communityElement('article','communityPost communityGroupCard');
+          const body=communityElement('div','communityPostBody');
+          body.append(communityElement('strong','',invite.group_name));
+          const identity=communityElement('div','communityGroupIdentity');
+          identity.append(communityAvatar(invite),communityElement('strong','',invite.display_name),communityElement('span','communityPostCategory','Pending'));
+          body.append(identity,communityElement('small','','Sent '+new Date(invite.sent_at).toLocaleString()));
+          const cancel=communityButton('Cancel invitation',async()=>{
+            if(!window.confirm('Cancel invitation to '+invite.display_name+'?'))return;
+            cancel.disabled=true;
+            try{
+              await communityData(supabaseClient.rpc('collector_group_cancel_invite',{gid:invite.group_id,target:invite.profile_id}));
+              if(list.isConnected && currentUser?.id===viewer)await showCollectorGroups('Invitations','sent');
+            }catch{window.alert('Couldn’t cancel invitation. Please refresh.');}
+            finally{cancel.disabled=false;}
+          });
+          body.append(cancel);card.append(body);list.append(card);
+        }
+      }catch{if(list.isConnected)list.textContent='Couldn’t load sent invitations. Try again.';}
+      return;
+    }
   }
   try {
     const {data: memberships} = await communityData(supabaseClient.from('collector_group_members')
@@ -1864,7 +1899,7 @@ function inviteCollector(group) {
     }
     if(!target) throw Error('Select a collector');
     await communityData(supabaseClient.rpc('collector_group_action',{gid:group.id,action:'invite',target}));
-    if(currentUser?.id===viewer) await showCollectorGroupInfo(group);
+    if(currentUser?.id===viewer) await showCollectorGroups('Invitations','sent');
   });
 }
 
@@ -1939,6 +1974,15 @@ async function showCollectorChat(group, state = {}) {
     } catch { status.textContent='Couldn’t send. Your message is still here.'; }
     finally {send.disabled=attach.disabled=remove.disabled=false;field.disabled=false;}
   },'communityPrimary');
+  send.textContent='';
+  send.setAttribute('aria-label','Send message');
+  send.classList.add('communityChatSend');
+  const sendIcon=document.createElementNS('http://www.w3.org/2000/svg','svg');
+  sendIcon.setAttribute('viewBox','0 0 24 24');sendIcon.setAttribute('aria-hidden','true');
+  const sendPath=document.createElementNS('http://www.w3.org/2000/svg','path');
+  sendPath.setAttribute('d','M12 19V5m-7 7 7-7 7 7');
+  sendPath.setAttribute('fill','none');sendPath.setAttribute('stroke','currentColor');sendPath.setAttribute('stroke-width','2');sendPath.setAttribute('stroke-linecap','round');sendPath.setAttribute('stroke-linejoin','round');
+  sendIcon.append(sendPath);send.append(sendIcon);
   renderAttachment();
   composer.append(replyBar,preview,fileInput,attach,field,picker,send);
   const header = communityElement('div','communityChatHeader');
