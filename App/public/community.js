@@ -1787,7 +1787,7 @@ function inviteCollector(group) {
   });
 }
 
-async function showCollectorChat(group) {
+async function showCollectorChat(group, state = {}) {
   const panel = communityNode('groupsBody');
   const rows = communityElement('div','communityFeed'), status = communityElement('p','communityStatus');
   status.setAttribute('role','status');
@@ -1796,16 +1796,22 @@ async function showCollectorChat(group) {
   const composer = communityElement('div','communityGroupComposer');
   const {picker,selected} = attachCollectorMentionPicker(composer,field,prefix =>
     supabaseClient.rpc('collector_group_mention_candidates',{gid:group.id,prefix}));
-  let parent = null;
+  const viewer = currentUser?.id;
+  const limit = state.limit || 100;
+  let parent = state.parent || null;
+  field.value = state.draft || '';
+  for (const [token,id] of state.mentions || []) selected.set(token,id);
+  if (parent) field.placeholder = state.placeholder || 'Reply to message…';
+  const snapshot = () => ({limit,draft:field.value,parent,placeholder:field.placeholder,mentions:[...selected]});
   const cancel = communityButton('Cancel reply', () => {parent=null; cancel.hidden=true; field.placeholder='Message the group…';});
-  cancel.hidden = true;
+  cancel.hidden = !parent;
   const send = communityButton('Send',async () => {
     if (!field.value.trim()) return;
     send.disabled = true;
     try {
       const targets = [...selected].filter(([token]) => field.value.includes(token)).map(([,id]) => id);
       await communityData(supabaseClient.rpc('collector_group_send_tagged',{gid:group.id,message_body:field.value,parent,targets}));
-      if (field.isConnected) await showCollectorChat(group);
+      if (field.isConnected && currentUser?.id === viewer) await showCollectorChat(group,{limit});
     } catch { status.textContent='Couldn’t send. Your message is still here.'; }
     finally { send.disabled=false; }
   },'communityPrimary');
@@ -1815,11 +1821,13 @@ async function showCollectorChat(group) {
   try {
     const {data} = await communityData(supabaseClient.from('collector_group_messages')
       .select('id,body,reply_to,created_at,profile_id,community_profiles(id,display_name,avatar_style,avatar_initials)')
-      .eq('group_id',group.id).order('created_at',{ascending:false}).order('id',{ascending:false}).limit(100));
+      .eq('group_id',group.id).order('created_at',{ascending:false}).order('id',{ascending:false}).limit(limit + 1));
+    const hasOlder = data.length > limit;
+    if (hasOlder) data.pop();
     const ids = [...new Set([currentUser?.id,...data.map(m=>m.profile_id)].filter(Boolean))];
     const members = ids.length ? (await communityData(supabaseClient.from('collector_group_members').select('profile_id,role').eq('group_id',group.id).in('profile_id',ids))).data : [];
     const roles = new Map(members.map(m=>[m.profile_id,m.role]));
-    if (!rows.isConnected) return;
+    if (!rows.isConnected || currentUser?.id !== viewer) return;
     const byId = new Map(data.map(m=>[m.id,m]));
     for (const message of data.reverse()) {
       const row = communityElement('article','communityPostBody');
@@ -1838,7 +1846,7 @@ async function showCollectorChat(group) {
       if (message.profile_id===currentUser?.id || ['owner','leader'].includes(roles.get(currentUser?.id))) {
         menu.append(communityButton('Remove message',async () => {
           if (!window.confirm('Remove this message?')) return;
-          try { await communityData(supabaseClient.rpc('collector_group_remove_message',{mid:message.id})); if(row.isConnected) await showCollectorChat(group); }
+          try { await communityData(supabaseClient.rpc('collector_group_remove_message',{mid:message.id})); if(row.isConnected && currentUser?.id === viewer) await showCollectorChat(group,snapshot()); }
           catch { status.textContent='Couldn’t remove this message.'; }
         }));
       }
@@ -1847,12 +1855,18 @@ async function showCollectorChat(group) {
     }
     if (!data.length) status.textContent='Start the conversation.';
     const newest = data.at(-1)?.id;
-    const viewer = currentUser?.id;
+    if (hasOlder) {
+      const older = communityButton('Load older messages',async () => {
+        if (currentUser?.id !== viewer || !rows.isConnected) return;
+        const anchor = data[0]?.id;
+        await showCollectorChat(group,{...snapshot(),limit:limit+100});
+        const row = anchor && communityNode('group-message-'+anchor);
+        if (row && currentUser?.id === viewer) row.scrollIntoView({block:'start'});
+      });
+      rows.before(older);
+    }
     const refresh = communityButton('Show new messages',async () => {
-      const draft = field.value;
-      await showCollectorChat(group);
-      const next = panel.querySelector('textarea');
-      if(next && viewer===currentUser?.id) next.value=draft;
+      if (currentUser?.id === viewer && rows.isConnected) await showCollectorChat(group,snapshot());
     });
     refresh.hidden=true;
     rows.after(refresh);
