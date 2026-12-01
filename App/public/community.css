@@ -490,3 +490,22 @@ html.collectorChatKeyboard #newsScreen.show:has(#groupsPanel:not([hidden]) .comm
 #groupsBody .communityChatViewport{overflow-anchor:none;scroll-behavior:auto!important}
 #groupsBody .communityChatAttach{display:grid;place-items:center;box-sizing:border-box;align-self:center;justify-self:center;line-height:1;padding:0;margin:0}
 #groupsBody .communityChatAttach svg{display:block;width:24px;height:24px;margin:0;pointer-events:none}
+
+/* Keep the underlying app covered throughout native keyboard animations. */
+html.collectorChatActive body{background:var(--page)}
+html.collectorChatActive body:has(#newsScreen.show #groupsPanel:not([hidden]) .communityChatViewport)::before{
+ content:"";position:fixed;inset:-100vh -100vw;background:var(--page);z-index:35;pointer-events:none;
+}
+#newsScreen.show:has(#groupsPanel:not([hidden]) .communityChatViewport){top:0!important;background:var(--page)!important;overscroll-behavior:none;overflow:hidden!important}
+#groupsBody .communityGroupComposer:has(.communityChatAttach){grid-template-columns:44px minmax(0,1fr) 44px}
+#groupsBody .communityGroupComposer:has(.communityChatAttach)>.communityChatAttach{
+ grid-column:1!important;grid-row:2!important;place-self:center!important;
+ display:flex!important;align-items:center!important;justify-content:center!important;
+ box-sizing:border-box!important;width:44px!important;height:44px!important;
+ min-width:44px!important;min-height:44px!important;padding:0!important;margin:0!important;
+ border:0!important;line-height:1!important;transform:none!important;
+}
+#groupsBody .communityGroupComposer>.communityChatAttach>svg{
+ display:block!important;flex:0 0 24px;width:24px!important;height:24px!important;
+ padding:0!important;margin:0!important;transform:none!important;
+}
