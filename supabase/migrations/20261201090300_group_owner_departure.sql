@@ -7,11 +7,14 @@ begin
  perform 1 from public.collector_groups where id=old.group_id for update;
  if not found then return old; end if;
  select profile_id into successor from public.collector_group_members
- where group_id=old.group_id order by (role='leader') desc, profile_id limit 1 for update;
+ where group_id=old.group_id and profile_id<>old.profile_id
+ order by (role='leader') desc, profile_id limit 1 for update;
+ -- A group being cascaded away has no parent row; the guard above skips it.
  if successor is null then delete from public.collector_groups where id=old.group_id;
  else update public.collector_group_members set role='owner' where group_id=old.group_id and profile_id=successor; end if;
  return old;
 end $$;
+revoke all on function benza_community_private.group_owner_departure() from public,anon,authenticated;
 create trigger group_owner_departure after delete on public.collector_group_members
 for each row execute function benza_community_private.group_owner_departure();
 
