@@ -49,17 +49,21 @@ function communityReactionButton(path, count, action) {
 
 function openBullionNewsSection(section) {
   const community = section === 'community' || section === 'review';
+  const groups = section === 'groups';
+  communityNode('groupsPanel').hidden = !groups;
+  communityNode('groupsTab').setAttribute('aria-pressed', groups);
   communityNode('communityPanel').hidden = !community;
-  communityNode('communityMarketNews').hidden = community;
-  communityNode('newsRefreshButton').hidden = community;
-  communityNode('communityNewsTab').setAttribute('aria-pressed', !community);
+  communityNode('communityMarketNews').hidden = community || groups;
+  communityNode('newsRefreshButton').hidden = community || groups;
+  communityNode('communityNewsTab').setAttribute('aria-pressed', !community && !groups);
   communityNode('communityGalleryTab').setAttribute('aria-pressed', community);
   if (community) void showBullionGallery(section === 'review' ? 'review' : 'discover');
   else {
     bullionCommunity.request++;
     bullionCommunity.loading = false;
     communityNode('communityFeed').replaceChildren();
-    if (communityNode('newsScreen').classList.contains('show')) void loadMarketNews(false);
+    if (groups) void showCollectorGroups();
+    else if (communityNode('newsScreen').classList.contains('show')) void loadMarketNews(false);
   }
 }
 
@@ -1612,4 +1616,90 @@ async function resolveBullionReports(postId) {
   } catch {
     communityStatus('Couldn’t resolve those reports. Try again.');
   }
+}
+
+async function showCollectorGroups(filter = 'My groups') {
+  const panel = communityNode('groupsBody');
+  const tabs = communityElement('div', 'communityFilters');
+  const list = communityElement('div', 'communityFeed');
+  panel.replaceChildren(tabs, list);
+  for (const option of ['My groups','Created by me','I lead','Discover']) {
+    const button = communityButton(option, () => showCollectorGroups(option));
+    button.setAttribute('aria-pressed', option === filter);
+    tabs.append(button);
+  }
+  const viewer = currentUser?.id;
+  if (!viewer) {
+    list.append(communityButton('Sign in to use Groups', () => communitySignIn('use Groups')));
+    return;
+  }
+  try {
+    const {data: memberships} = await communityData(supabaseClient.from('collector_group_members')
+      .select('group_id,role').eq('profile_id',viewer));
+    const roles = new Map(memberships.map(m => [m.group_id,m.role]));
+    let query = supabaseClient.from('collector_groups').select('id,name,bio,topic,creator_id');
+    if (filter === 'Discover') query = query.eq('is_private',false);
+    else {
+      const ids = [...roles.keys()].filter(id => filter !== 'I lead' || roles.get(id) !== 'member');
+      if (!ids.length) { list.textContent = 'No groups here yet.'; return; }
+      query = query.in('id',ids);
+      if (filter === 'Created by me') query = query.eq('creator_id',viewer);
+    }
+    const {data} = await communityData(query.order('name'));
+    if (currentUser?.id !== viewer || !list.isConnected) return;
+    for (const group of data) {
+      const card = communityElement('article','communityPost');
+      const body = communityElement('div','communityPostBody');
+      body.append(communityElement('h3','',group.name));
+      if (group.bio) body.append(communityElement('p','',group.bio));
+      if (group.topic) body.append(communityElement('span','communityPostCategory',group.topic));
+      if (roles.has(group.id)) body.append(communityButton('ⓘ Group info', () => showCollectorGroupInfo(group)));
+      card.append(body);
+      list.append(card);
+    }
+    if (!data.length) list.textContent = 'No groups here yet.';
+  } catch { list.textContent = 'Couldn’t load groups. Try again.'; }
+}
+
+async function showCollectorGroupInfo(group) {
+  const panel = communityNode('groupsBody');
+  const search = communityElement('input');
+  search.type = 'search';
+  search.placeholder = 'Search members';
+  search.setAttribute('aria-label','Search members');
+  const list = communityElement('div','communityFeed');
+  const heading = communityElement('h4','','Members');
+  panel.replaceChildren(communityButton('‹ My groups', () => showCollectorGroups()),
+    communityElement('h3','',group.name),heading,search,list);
+  const viewer = currentUser?.id;
+  try {
+    const members = [];
+    for (let offset = 0;; offset += 100) {
+      const {data} = await communityData(supabaseClient.from('collector_group_members')
+        .select('profile_id,role,community_profiles(id,display_name,avatar_style,avatar_initials)')
+        .eq('group_id',group.id).order('profile_id').range(offset,offset+99));
+      if (!list.isConnected || currentUser?.id !== viewer) return;
+      members.push(...data.filter(m => m.community_profiles));
+      if (data.length < 100) break;
+    }
+    const rank = {owner:0,leader:1,member:2};
+    members.sort((a,b) => rank[a.role]-rank[b.role] ||
+      a.community_profiles.display_name.localeCompare(b.community_profiles.display_name));
+    heading.textContent = 'Members (' + members.length + ')';
+    search.oninput = () => {
+      list.replaceChildren();
+      for (const member of members) {
+        const profile = member.community_profiles;
+        if (!profile.display_name.toLowerCase().includes(search.value.trim().toLowerCase())) continue;
+        const link = communityButton('', () => {
+          openBullionNewsSection('community');
+          void showBullionGallery(profile.id === currentUser?.id ? 'mine' : 'profile',profile.id);
+        }, 'communityAuthor');
+        link.append(communityAvatar(profile),document.createTextNode(' ' + profile.display_name + ' | ' +
+          member.role[0].toUpperCase() + member.role.slice(1)));
+        list.append(link);
+      }
+    };
+    search.oninput();
+  } catch { list.textContent = 'Couldn’t load members. Try again.'; }
 }
