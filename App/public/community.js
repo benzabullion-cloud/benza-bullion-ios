@@ -1606,7 +1606,7 @@ async function showCollectorGroups(filter = 'My groups') {
   const tabs = communityElement('div', 'communityFilters communityGroupTabs');
   const list = communityElement('div', 'communityFeed');
   panel.replaceChildren(communityButton('Create group', createCollectorGroup, 'communityPrimary communityEditPill'), tabs, list);
-  for (const [option,label] of [['My groups','Mine'],['Manage','Manage'],['Discover','Discover'],['Invitations','Invites']]) {
+  for (const [option,label] of [['My groups','Joined'],['Manage','Manage'],['Discover','Discover'],['Invitations','Invites']]) {
     const button = communityButton(label, () => showCollectorGroups(option));
     button.setAttribute('aria-pressed', option === filter);
     tabs.append(button);
@@ -1878,7 +1878,15 @@ async function showCollectorChat(group, state = {}) {
     const roles = new Map(members.map(m=>[m.profile_id,m.role]));
     if (!rows.isConnected || currentUser?.id !== viewer) return;
     const byId = new Map(data.map(m=>[m.id,m]));
+    let previousDay = '';
     for (const message of data.reverse()) {
+      const date = new Date(message.created_at);
+      const day = date.toLocaleDateString();
+      if (day !== previousDay) {
+        const today = new Date().toLocaleDateString();
+        rows.append(communityElement('div','communityChatDay',day === today ? 'Today' : date.toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'})));
+        previousDay = day;
+      }
       const row = communityElement('article','communityPostBody communityGroupMessage');
       row.dataset.own = String(message.profile_id === viewer);
       row.id='group-message-'+message.id;
@@ -1891,7 +1899,8 @@ async function showCollectorChat(group, state = {}) {
       const original=byId.get(message.reply_to);
       if(original) row.append(communityButton((original.community_profiles?.display_name || 'Collector')+' · '+original.body.slice(0,100),() => communityNode('group-message-'+original.id)?.scrollIntoView({block:'center'}),'communityChatQuote'));
       else if(message.reply_to) row.append(communityElement('small','communityChatQuote','Earlier message'));
-      const timestamp = communityElement('small','',new Date(message.created_at).toLocaleString());
+      const timestamp = communityElement('small','',date.toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'}));
+      timestamp.title = date.toLocaleString();
       row.append(communityElement('p','',message.body));
       const footer = communityElement('div','communityChatFooter');
       const reply = communityButton('↩',()=>{parent=message.id; replyPreview=name+' · '+message.body.slice(0,100); replyLabel.textContent=replyPreview; replyBar.hidden=false; field.focus();},'communityProfileAction');
