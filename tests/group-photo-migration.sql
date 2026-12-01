@@ -27,7 +27,7 @@ begin
  if parent is not null and not exists(select 1 from public.collector_group_messages m where m.id=parent and m.group_id=gid
  and not exists(select 1 from public.community_blocks where (blocker_id,blocked_id) in ((me,m.profile_id),(m.profile_id,me)))) then raise exception 'Reply unavailable'; end if;
  object_path:=me::text||'/'||gid::text||'/'||mid::text||'.jpg';
- if not exists(select 1 from storage.objects where bucket_id='bullion-group-photos' and name=object_path) then raise exception 'Photo unavailable'; end if;
+ if not exists(select 1 from storage.objects where bucket_id='bullion-group-photos' and name=object_path and created_at > now()-interval '1 hour') then raise exception 'Photo unavailable'; end if;
  insert into public.collector_group_messages(id,group_id,profile_id,body,reply_to,photo_path) values(mid,gid,me,trim(message_body),parent,object_path);
  insert into benza_community_private.group_message_mentions
  select mid,p.id from public.collector_group_members m join public.community_profiles p on p.id=m.profile_id
@@ -37,3 +37,36 @@ begin
 end $$;
 revoke all on function public.collector_group_send_photo(uuid,uuid,text,uuid,uuid[]) from public,anon;
 grant execute on function public.collector_group_send_photo(uuid,uuid,text,uuid,uuid[]) to authenticated;
+
+-- Moderators may inspect only photos attached to unresolved reports.
+create function public.collector_group_report_photo(report uuid)
+returns text language sql stable security definer set search_path='' as $$
+ select m.photo_path from public.collector_group_reports r
+ join public.collector_group_messages m on m.id=r.message_id
+ where r.id=report and r.resolved_at is null
+ and exists(select 1 from public.community_moderators where user_id=auth.uid())
+$$;
+revoke all on function public.collector_group_report_photo(uuid) from public,anon;
+grant execute on function public.collector_group_report_photo(uuid) to authenticated;
+create function public.collector_group_can_review_photo(object_path text)
+returns boolean language sql stable security definer set search_path='' as $$
+ select exists(select 1 from public.collector_group_reports r
+ join public.collector_group_messages m on m.id=r.message_id
+ where r.resolved_at is null and m.photo_path=object_path
+ and exists(select 1 from public.community_moderators where user_id=auth.uid()))
+$$;
+revoke all on function public.collector_group_can_review_photo(text) from public,anon;
+grant execute on function public.collector_group_can_review_photo(text) to authenticated;
+create policy group_photo_review on storage.objects for select to authenticated using (
+ bucket_id='bullion-group-photos' and public.collector_group_can_review_photo(name)
+);
+-- Only the service worker can enumerate abandoned uploads. Never delete storage metadata directly.
+create function public.collector_group_orphan_photos()
+returns table(path text) language sql stable security definer set search_path='' as $$
+ select o.name from storage.objects o
+ where o.bucket_id='bullion-group-photos' and o.created_at < now()-interval '24 hours'
+ and not exists(select 1 from public.collector_group_messages m where m.photo_path=o.name)
+ order by o.created_at,o.name limit 100
+$$;
+revoke all on function public.collector_group_orphan_photos() from public,anon,authenticated;
+grant execute on function public.collector_group_orphan_photos() to service_role;
