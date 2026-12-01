@@ -32,7 +32,7 @@ create policy my_group_invites on public.collector_group_invites for select to a
 create policy invited_group_preview on public.collector_groups for select to authenticated using(exists(
  select 1 from public.collector_group_invites i where i.group_id=id and i.profile_id=(select auth.uid()) and i.status='pending'));
 create policy member_chat on public.collector_group_messages for select to authenticated using(public.collector_group_has_membership(group_id)
- and not exists(select 1 from public.community_blocks b where b.blocker_id=(select auth.uid()) and b.blocked_id=profile_id));
+ and not exists(select 1 from public.community_blocks b where (b.blocker_id,b.blocked_id) in (((select auth.uid()),collector_group_messages.profile_id),(collector_group_messages.profile_id,(select auth.uid())))));
 create function benza_community_private.group_text_allowed(t text) returns boolean language sql immutable set search_path='' as $$
  select t !~* '\m(kill[[:space:][:punct:]]+yourself|go[[:space:][:punct:]]+die|i[[:space:][:punct:]]+will[[:space:][:punct:]]+(kill|rape)[[:space:][:punct:]]+you|fuck(ing|er|ers)?|motherfuck(er|ers|ing)?|cunt(s)?)\M'
 $$;
@@ -94,7 +94,7 @@ begin
  perform 1 from public.collector_group_members where group_id=gid and profile_id=auth.uid() for share;
  if not found then raise exception 'Membership required'; end if;
  if parent is not null and not exists(select 1 from public.collector_group_messages m where m.id=parent and m.group_id=gid
- and not exists(select 1 from public.community_blocks where blocker_id=auth.uid() and blocked_id=m.profile_id)) then raise exception 'Reply unavailable'; end if;
+ and not exists(select 1 from public.community_blocks where (blocker_id,blocked_id) in ((auth.uid(),m.profile_id),(m.profile_id,auth.uid())))) then raise exception 'Reply unavailable'; end if;
  insert into public.collector_group_messages(group_id,profile_id,body,reply_to) values(gid,auth.uid(),trim(message_body),parent) returning id into mid; return mid;
 end $$;
 revoke all on function public.collector_group_create(text,text,text,boolean,text,text),public.collector_group_action(uuid,text,uuid),public.collector_group_send(uuid,text,uuid) from public,anon;
