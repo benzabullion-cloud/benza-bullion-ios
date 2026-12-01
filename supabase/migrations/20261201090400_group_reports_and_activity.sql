@@ -20,7 +20,7 @@ declare title text; excerpt text;
 begin
  select g.name into strict title from public.collector_groups g join public.collector_group_members m on m.group_id=g.id where g.id=gid and m.profile_id=auth.uid() for share;
  if mid is not null then
- select body into strict excerpt from public.collector_group_messages m where m.id=mid and m.group_id=gid and not exists(select 1 from public.community_blocks where blocker_id=auth.uid() and blocked_id=m.profile_id) for share;
+ select body into strict excerpt from public.collector_group_messages m where m.id=mid and m.group_id=gid and not benza_community_private.is_blocked(m.profile_id) for share;
  end if;
  insert into public.collector_group_reports(group_id,message_id,reporter_id,reason,group_name,message_body)
  values(gid,mid,auth.uid(),trim(explanation),title,excerpt) on conflict do nothing;
