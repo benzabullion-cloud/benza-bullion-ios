@@ -549,3 +549,22 @@ html.collectorChatActive body:has(#newsScreen.show #groupsPanel:not([hidden]) .c
 #groupsBody .communityGroupsIntro .communityResources{display:flex;flex-wrap:wrap;gap:6px 14px;margin:0}
 #groupsBody .communityGroupsToolbar{justify-content:flex-start;gap:10px 14px}
 #groupsBody .communityGroupsToolbar>button:not(.communityPrimary){background:transparent;border:0;box-shadow:none;padding:0;color:var(--text);text-decoration:underline;text-underline-offset:3px;font-weight:500}
+
+/* Compact group discovery cards, using the existing theme palette. */
+#groupsBody .communityGroupListing{overflow:hidden;--group-accent:var(--gold)}
+#groupsBody .communityGroupListing[data-finish=silver]{--group-accent:#9ca5b5}
+#groupsBody .communityGroupListing[data-finish=platinum]{--group-accent:#a8b8c0}
+#groupsBody .communityGroupListing[data-finish=palladium]{--group-accent:#a2a8c5}
+#groupsBody .communityGroupListing[data-finish=copper]{--group-accent:#bc784e}
+#groupsBody .communityGroupListing>.communityPostBody{padding:0;gap:0}
+#groupsBody .communityGroupListing .communityGroupIdentity{padding:12px;gap:10px;flex-wrap:nowrap;background:linear-gradient(120deg,color-mix(in srgb,var(--group-accent) 10%,var(--surface)),var(--surface));border-bottom:1px solid var(--border)}
+#groupsBody .communityGroupListingTitle{flex:1;min-width:0}
+#groupsBody .communityGroupListingTitle h3{font-size:15px;line-height:1.3;margin:0 0 4px;overflow-wrap:anywhere}
+#groupsBody .communityGroupListingPrivacy{display:flex;align-items:center;gap:5px;color:var(--muted);font-size:11px;line-height:1.4}
+#groupsBody .communityGroupListingPrivacy svg{width:13px;height:13px;flex:0 0 13px}
+#groupsBody .communityGroupListing .communityGroupMemberRole{align-self:center;font-size:11px}
+#groupsBody .communityGroupListing .communityGroupIdentity>.communityAvatar{flex:0 0 42px}
+#groupsBody .communityGroupListing>.communityPostBody>p{margin:0;padding:9px 12px 0;font-size:13px;line-height:1.4;color:var(--muted);overflow-wrap:anywhere}
+#groupsBody .communityGroupListing .communityGroupActions{display:flex;gap:6px;padding:10px 12px 12px}
+#groupsBody .communityGroupListing .communityGroupActions>button{min-height:44px;flex:1;font-size:13px}
+#groupsBody .communityGroupListing .communityGroupActions>.communityGroupListingInfo{flex:0 0 44px;width:44px;min-width:44px;padding:0;font-size:22px;display:grid;place-items:center}
