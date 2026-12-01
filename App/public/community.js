@@ -1753,10 +1753,34 @@ async function showCollectorGroupInfo(group) {
   search.type = 'search';
   search.placeholder = 'Search members';
   search.setAttribute('aria-label','Search members');
-  const list = communityElement('div','communityFeed');
-  const heading = communityElement('h4','','Members');
-  panel.replaceChildren(communityButton('‹ My groups', () => showCollectorGroups()),
-    communityElement('h3','',group.name),heading,search,list);
+  const list=communityElement('div','communityGroupMemberList');
+  const heading=communityElement('h4','','Members');
+  const info=communityElement('section','communityGroupInfo');
+  const back=communityButton('‹ My groups',()=>showCollectorGroups(),'communityGroupInfoBack');
+  const hero=communityElement('div','communityGroupInfoHero');
+  const identity=communityElement('div','communityGroupInfoIdentity');
+  const title=communityElement('h3','',group.name);
+  const meta=communityElement('div','communityGroupMeta');
+  meta.append(communityElement('span','communityPostCategory',group.is_private?'Private':'Public'));
+  if(group.topic && group.topic.toLowerCase()!==(group.is_private?'private':'public'))meta.append(communityElement('span','communityPostCategory',group.topic));
+  identity.append(title,meta);
+  hero.append(communityAvatar({display_name:group.name,avatar_style:group.finish,avatar_initials:group.initials}),identity);
+  if(group.bio){const bio=communityElement('p','communityGroupInfoBio',group.bio);hero.append(bio);}
+  const actions=communityElement('div','communityGroupInfoActions');
+  const memberSection=communityElement('section','communityGroupMemberSection');
+  memberSection.append(heading,search,list);
+  const danger=communityElement('div','communityGroupDanger');danger.hidden=true;
+  info.append(back,hero,actions,memberSection,danger);
+  panel.replaceChildren(info);
+  function decorate(button,kind){
+    const paths={chat:'M20 11.5a8 8 0 0 1-8 8H4l1.8-4A8 8 0 1 1 20 11.5Z',bell:'M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4',flag:'M5 21V4m0 1c5-4 9 4 14 0v11c-5 4-9-4-14 0',invite:'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM3 21v-2a6 6 0 0 1 6-6h6a6 6 0 0 1 6 6v2M19 3v6m-3-3h6',edit:'m4 20 4-1 12-12-3-3L5 16l-1 4Z',trash:'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 10v7m4-7v7',leave:'M10 4H5v16h5m4-12 5 4-5 4m-5-4h10'};
+    const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+    svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('aria-hidden','true');
+    const path=document.createElementNS('http://www.w3.org/2000/svg','path');
+    path.setAttribute('d',paths[kind]);path.setAttribute('fill','none');path.setAttribute('stroke','currentColor');path.setAttribute('stroke-width','1.7');path.setAttribute('stroke-linecap','round');path.setAttribute('stroke-linejoin','round');
+    svg.append(path);const label=communityElement('span','',button.textContent);
+    button.replaceChildren(svg,label);return button;
+  }
   const viewer = currentUser?.id;
   try {
     const members = [];
@@ -1772,14 +1796,20 @@ async function showCollectorGroupInfo(group) {
     members.sort((a,b) => rank[a.role]-rank[b.role] ||
       a.community_profiles.display_name.localeCompare(b.community_profiles.display_name));
     const myRole = members.find(m => m.profile_id === viewer)?.role;
-    panel.insertBefore(communityButton('Open chat', () => showCollectorChat(group)),heading);
+    actions.append(decorate(communityButton('Open chat',()=>showCollectorChat(group),'communityPrimary'),'chat'));
     const {data: preference} = await communityData(supabaseClient.from('collector_group_members').select('muted').eq('group_id',group.id).eq('profile_id',viewer).single());
     if (!list.isConnected || currentUser?.id !== viewer) return;
-    panel.insertBefore(groupActionButton(group,preference.muted ? 'Unmute group' : 'Mute group',preference.muted ? 'unmute' : 'mute',null,() => showCollectorGroupInfo(group)),heading);
-    panel.insertBefore(communityButton('Report group',() => reportCollectorGroup(group)),heading);
-    if (myRole === 'owner' || myRole === 'leader') panel.insertBefore(communityButton('Invite collector', () => inviteCollector(group)),heading);
-    if (myRole === 'owner') panel.insertBefore(communityButton('Edit group', () => editCollectorGroup(group)),heading);
-    if (myRole && myRole !== 'owner') panel.append(groupActionButton(group,'Leave group','leave',null,() => showCollectorGroups()));
+    actions.append(decorate(groupActionButton(group,preference.muted?'Unmute group':'Mute group',preference.muted?'unmute':'mute',null,()=>showCollectorGroupInfo(group)),'bell'));
+    if(myRole==='owner'||myRole==='leader')actions.append(decorate(communityButton('Invite collector',()=>inviteCollector(group)),'invite'));
+    if(myRole==='owner')actions.append(decorate(communityButton('Edit group',()=>editCollectorGroup(group)),'edit'));
+    if(myRole){
+      danger.hidden=false;
+      danger.append(decorate(communityButton('Report group',()=>reportCollectorGroup(group)),'flag'));
+      if(myRole==='owner'){
+        danger.append(decorate(groupActionButton(group,'Delete group','delete',null,()=>showCollectorGroups()),'trash'));
+        danger.append(communityElement('small','','Deleting a group permanently removes its messages and memberships for everyone.'));
+      }else danger.append(decorate(groupActionButton(group,'Leave group','leave',null,()=>showCollectorGroups()),'leave'));
+    }
     heading.textContent = 'Members (' + members.length + ')';
     search.oninput = () => {
       list.replaceChildren();
@@ -1789,10 +1819,12 @@ async function showCollectorGroupInfo(group) {
         const link = communityButton('', () => {
           openBullionNewsSection('community');
           void showBullionGallery(profile.id === currentUser?.id ? 'mine' : 'profile',profile.id);
-        }, 'communityAuthor');
-        link.append(communityAvatar(profile),document.createTextNode(' ' + profile.display_name + ' | ' +
-          member.role[0].toUpperCase() + member.role.slice(1)));
-        const row = communityElement('div','communityProfileHead');
+        }, 'communityAuthor communityGroupMemberLink');
+        const name=communityElement('strong','',profile.display_name);
+        const role=communityElement('span','communityGroupMemberRole',member.role[0].toUpperCase()+member.role.slice(1));
+        role.dataset.role=member.role;
+        link.append(communityAvatar(profile),name,role);
+        const row=communityElement('div','communityGroupMemberRow');
         row.append(link);
         if (profile.id !== viewer && (myRole === 'owner' || (myRole === 'leader' && member.role === 'member'))) {
           const menu = communityOptions('Manage ' + profile.display_name);
@@ -1810,7 +1842,9 @@ async function showCollectorGroupInfo(group) {
 
 function groupActionButton(group,label,action,target,done) {
   const button = communityButton(label, async () => {
-    if (['ban','remove','transfer','leave'].includes(action) && !window.confirm(label + ' in ' + group.name + '?')) return;
+    if(action==='delete'){
+      if(!window.confirm('Permanently delete '+group.name+'? All messages and memberships will be removed for everyone. This cannot be undone.'))return;
+    }else if (['ban','remove','transfer','leave'].includes(action) && !window.confirm(label + ' in ' + group.name + '?')) return;
     button.disabled = true;
     try {
       await communityData(supabaseClient.rpc('collector_group_action',{gid:group.id,action,target}));
