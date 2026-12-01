@@ -542,3 +542,10 @@ html.collectorChatActive body:has(#newsScreen.show #groupsPanel:not([hidden]) .c
 #groupsBody .communityGroupsToolbar{display:flex;flex-direction:row;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin:0}
 #groupsBody .communityGroupsToolbar>button{width:auto;min-height:40px;margin:0;font-size:13px}
 #groupsBody .communityGroupsToolbar>button[hidden]{display:none!important}
+
+/* Mirror Community's compact description, support links and inline review action. */
+#groupsBody .communityGroupsIntro{display:grid;gap:8px;min-width:0}
+#groupsBody .communityGroupsIntro>p{margin:0;color:var(--muted);font-size:13px;line-height:1.45}
+#groupsBody .communityGroupsIntro .communityResources{display:flex;flex-wrap:wrap;gap:6px 14px;margin:0}
+#groupsBody .communityGroupsToolbar{justify-content:flex-start;gap:10px 14px}
+#groupsBody .communityGroupsToolbar>button:not(.communityPrimary){background:transparent;border:0;box-shadow:none;padding:0;color:var(--text);text-decoration:underline;text-underline-offset:3px;font-weight:500}
