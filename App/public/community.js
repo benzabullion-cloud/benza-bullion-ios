@@ -1397,6 +1397,10 @@ function openCommunityPhoto(photo) {
   const viewport = communityElement('div', 'communityPhotoViewport');
   const frame = communityElement('div', 'communityPhotoFrame');
   const image = photo.cloneNode();
+  image.classList.add('communityPhoto');
+  image.loading = 'eager';
+  const groupPhoto = !!photo.closest('.communityGroupPhoto,.communityGroupReviewPhotoButton');
+  if (groupPhoto) dialog.classList.add('communityGroupPhotoDialog');
   let zoom = 1;
   let pinch;
   const zoomOut = communityButton('−', () => setZoom(zoom / 1.5));
@@ -1440,6 +1444,11 @@ function openCommunityPhoto(photo) {
   viewport.append(frame);
   controls.append(zoomOut, zoomIn, close);
   dialog.append(controls, viewport);
+  if (groupPhoto) {
+    dialog.addEventListener('gesturestart', event => event.preventDefault(), {passive:false});
+    dialog.addEventListener('gesturechange', event => event.preventDefault(), {passive:false});
+    dialog.addEventListener('gestureend', event => event.preventDefault(), {passive:false});
+  }
   dialog.addEventListener('close', () => dialog.remove(), {once:true});
   document.body.append(dialog);
   dialog.showModal();
@@ -1823,10 +1832,39 @@ async function editCollectorGroup(group) {
 
 function inviteCollector(group) {
   const name = communityElement('input');
-  name.required = true;
-  openCommunityDialog('Invite collector',[communityFormField('Community display name',name)],'Invite',async () => {
-    const {data} = await communityData(supabaseClient.from('community_profiles').select('id').eq('display_name',name.value.trim()).single());
-    await communityData(supabaseClient.rpc('collector_group_action',{gid:group.id,action:'invite',target:data.id}));
+  name.required = true; name.autocomplete='off'; name.maxLength=32;
+  name.placeholder='Search collectors';
+  const viewer=currentUser?.id;
+  const suggestions=communityElement('div','communityInviteSuggestions');
+  suggestions.setAttribute('aria-live','polite');
+  let selected=null, timer, version=0;
+  name.addEventListener('input',()=>{
+    selected=null; clearTimeout(timer); const request=++version;
+    suggestions.replaceChildren();
+    const term=name.value.trim();
+    if(term.length<2) return;
+    timer=setTimeout(async()=>{
+      try {
+        const {data}=await communityData(supabaseClient.rpc('collector_group_invite_candidates',{gid:group.id,search_text:term}));
+        if(request!==version || !name.isConnected || !communityNode('communityDialog').open || currentUser?.id!==viewer) return;
+        for(const profile of data){
+          const option=communityButton('',()=>{selected=profile;name.value=profile.display_name; ++version;suggestions.replaceChildren(communityElement('small','','Selected: '+profile.display_name));},'communityPersonResult');
+          option.append(communityAvatar(profile),communityElement('strong','',profile.display_name));suggestions.append(option);
+        }
+        if(!data.length) suggestions.textContent='No eligible collectors found.';
+      } catch {if(request===version && name.isConnected) suggestions.textContent='Couldn’t search. Try again.';}
+    },250);
+  });
+  openCommunityDialog('Invite collector',[communityFormField('Community display name',name),suggestions],'Invite',async () => {
+    if(currentUser?.id!==viewer) throw Error('Account changed');
+    let target=selected?.id;
+    if(!target){
+      const {data}=await communityData(supabaseClient.rpc('collector_group_invite_candidates',{gid:group.id,search_text:name.value.trim()}));
+      target=data.find(p=>p.display_name.toLowerCase()===name.value.trim().toLowerCase())?.id;
+    }
+    if(!target) throw Error('Select a collector');
+    await communityData(supabaseClient.rpc('collector_group_action',{gid:group.id,action:'invite',target}));
+    if(currentUser?.id===viewer) await showCollectorGroupInfo(group);
   });
 }
 
@@ -1955,8 +1993,13 @@ async function showCollectorChat(group, state = {}) {
       }
       if(message.body) row.append(communityElement('p','',message.body));
       const footer = communityElement('div','communityChatFooter');
-      const reply = communityButton('↩',()=>{parent=message.id; replyPreview=name+' · '+(message.body || 'Photo').slice(0,100); replyLabel.textContent=replyPreview; replyBar.hidden=false; field.focus();},'communityProfileAction');
+      const reply = communityButton('',()=>{parent=message.id; replyPreview=name+' · '+(message.body || 'Photo').slice(0,100); replyLabel.textContent=replyPreview; replyBar.hidden=false; field.focus();},'communityProfileAction');
       reply.setAttribute('aria-label','Reply to '+name);
+      const replyIcon=document.createElementNS('http://www.w3.org/2000/svg','svg');
+      replyIcon.setAttribute('viewBox','0 0 24 24'); replyIcon.setAttribute('aria-hidden','true');
+      const replyPath=document.createElementNS('http://www.w3.org/2000/svg','path');
+      replyPath.setAttribute('d','M9 5 3 11l6 6M3 11h11a6 6 0 0 1 6 6v2');
+      replyPath.setAttribute('fill','none'); replyPath.setAttribute('stroke','currentColor'); replyPath.setAttribute('stroke-width','1.8'); replyPath.setAttribute('stroke-linecap','round'); replyPath.setAttribute('stroke-linejoin','round'); replyIcon.append(replyPath); reply.append(replyIcon);
       footer.append(timestamp,reply);
       const menu=communityOptions('Message actions');
       if (message.profile_id !== currentUser?.id) {
