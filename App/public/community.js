@@ -1614,14 +1614,15 @@ async function showCollectorGroups(filter = 'My groups', inviteView='received') 
   const panel = communityNode('groupsBody');
   const tabs = communityElement('div', 'communityFilters communityGroupTabs');
   const list = communityElement('div', 'communityFeed');
-  const resources=communityElement('div','communityResources');
-  const application=communityNode('communityPanel').querySelector('.communityResources a[href^="mailto:"]');
-  if(application)resources.append(application.cloneNode(true));
+  const intro=communityElement('div','communityGroupsIntro');
+  const disclaimer=communityElement('p','','Connect with fellow bullion collectors. Keep discussions respectful, bullion-related and free of financial solicitation.');
+  const resources=communityNode('communityPanel').querySelector('.communityResources')?.cloneNode(true) || communityElement('div','communityResources');
+  intro.append(disclaimer,resources);
   const toolbar=communityElement('div','communityToolbar communityGroupsToolbar');
   const review=communityButton('Review queue',()=>openBullionNewsSection('review'),'communitySecondary');
   review.hidden=true;
   toolbar.append(communityButton('Create group',createCollectorGroup,'communityPrimary communityEditPill'),review);
-  panel.replaceChildren(resources,toolbar,tabs,list);
+  panel.replaceChildren(intro,toolbar,tabs,list);
   const account=currentUser?.id;
   if(account)void (async()=>{
     try{
