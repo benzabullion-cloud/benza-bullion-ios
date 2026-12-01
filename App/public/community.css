@@ -370,3 +370,29 @@ html[data-theme="dark"] .communityPostCategory[data-metal]{
 #groupsBody :is(button,input,select,textarea,summary):focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 #groupsBody .communityProfileHead{min-width:0;padding:8px 10px;border:1px solid var(--border);border-radius:12px;background:var(--surface)}
 #groupsBody .communityProfileHead .communityAuthor{min-width:0;overflow-wrap:anywhere;text-align:start}
+
+
+/* Compact group messaging and four evenly aligned directory tabs. */
+#groupsBody .communityGroupTabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0}
+#groupsBody .communityGroupTabs>button{padding-inline:2px;min-width:0;font-size:clamp(11px,3.2vw,13px);white-space:nowrap}
+#groupsBody .communityChatHeader{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;align-items:center;gap:8px;padding:4px 0}
+#groupsBody .communityChatHeader h3{font-size:17px;line-height:1.25;text-align:center;margin:0;overflow-wrap:anywhere}
+#groupsBody .communityChatHeader button{padding:0;min-height:44px;font-size:22px}
+#groupsBody .communityChatThread{gap:8px;display:flex;flex-direction:column;align-items:flex-start}
+#groupsBody .communityChatThread .communityGroupMessage{width:fit-content;max-width:86%;min-width:0;box-sizing:border-box;gap:4px;padding:8px 11px;border-radius:16px 16px 16px 5px;background:var(--surface2)}
+#groupsBody .communityChatThread .communityGroupMessage[data-own=true]{align-self:flex-end;border-radius:16px 16px 5px 16px;background:color-mix(in srgb,var(--gold) 12%,var(--surface));border-color:color-mix(in srgb,var(--gold) 28%,var(--border))}
+#groupsBody .communityChatThread .communityGroupMessage>.communityAuthor{font-size:11px;padding:0;color:var(--muted);line-height:1.3}
+#groupsBody .communityChatThread .communityGroupMessage>p{font-size:14px;line-height:1.45;margin:0}
+.communityChatFooter{display:flex;align-items:center;justify-content:flex-end;gap:8px;min-width:0}
+#groupsBody .communityChatFooter small{margin-inline-end:auto;font-size:10px;white-space:normal}
+#groupsBody .communityChatFooter .communityProfileAction{font-size:16px;min-height:32px;min-width:32px;text-decoration:none}
+#groupsBody .communityChatFooter .communityPostOptions{margin:0}
+#groupsBody .communityChatFooter summary{width:32px;min-height:32px}
+#groupsBody .communityChatFooter:has(details[open]){flex-wrap:wrap}
+#groupsBody .communityChatQuote{display:block;text-align:start;overflow-wrap:anywhere;border:0;border-inline-start:2px solid var(--gold);border-radius:5px;padding:5px 7px;background:var(--surface);color:var(--muted);font:inherit;font-size:11px;line-height:1.35}
+#groupsBody .communityChatReplyBar{grid-column:1/-1;display:flex;align-items:center;gap:8px;border-inline-start:2px solid var(--gold);padding-inline-start:8px;font-size:12px;color:var(--muted)}
+#groupsBody .communityChatReplyBar[hidden]{display:none}
+#groupsBody .communityChatReplyBar span{flex:1;min-width:0;overflow-wrap:anywhere}
+#groupsBody .communityChatReplyBar button{min-height:32px;padding:2px 8px}
+#groupsBody .communityGroupComposer{padding:8px;border-radius:16px}
+#groupsBody .communityGroupComposer textarea{min-height:44px}
