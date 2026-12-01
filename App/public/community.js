@@ -1666,23 +1666,34 @@ async function showCollectorGroups(filter = 'My groups') {
         (!topic.value || (group.topic || '').trim().toLowerCase() === topic.value) &&
         (!needle || [group.name,group.bio,group.topic].some(value => (value || '').toLowerCase().includes(needle))));
       for (const group of matches) {
-      const card = communityElement('article','communityPost');
-      const body = communityElement('div','communityPostBody');
-      body.append(communityAvatar({display_name:group.name,avatar_style:group.finish,avatar_initials:group.initials}),communityElement('h3','',group.name));
-      if (group.bio) body.append(communityElement('p','',group.bio));
-      if (group.topic) body.append(communityElement('span','communityPostCategory',group.topic));
-      if (roles.has(group.id)) {
-        const activity = byGroup.get(group.id);
-        if (activity?.unread) body.append(communityElement('span','communityPostCategory',activity.unread+' unread'));
-        body.append(communityButton('Open chat', () => showCollectorChat(group),'communityPrimary'),
-          communityButton('ⓘ Group info', () => showCollectorGroupInfo(group)));
-      } else {
-        body.append(groupActionButton(group,filter === 'Invitations' ? 'Accept invitation' : 'Join group','join',null,() => showCollectorChat(group)));
-        if (filter === 'Invitations') body.append(groupActionButton(group,'Decline','decline',null,() => showCollectorGroups(filter)));
+        const card = communityElement('article','communityPost communityGroupCard');
+        const body = communityElement('div','communityPostBody');
+        const identity = communityElement('div','communityGroupIdentity');
+        identity.append(communityAvatar({display_name:group.name,avatar_style:group.finish,avatar_initials:group.initials}),communityElement('h3','',group.name));
+        const meta = communityElement('div','communityGroupMeta');
+        meta.append(communityElement('span','communityPostCategory',group.is_private?'Private':'Public'));
+        if (group.topic) meta.append(communityElement('span','communityPostCategory',group.topic));
+        const actions = communityElement('div','communityGroupActions');
+        body.append(identity,meta);
+        if (group.bio) body.append(communityElement('p','',group.bio));
+        if (roles.has(group.id)) {
+          const role = roles.get(group.id);
+          meta.append(communityElement('span','communityPostCategory',role[0].toUpperCase()+role.slice(1)));
+          const activity = byGroup.get(group.id);
+          if (activity?.unread) meta.append(communityElement('span','communityPostCategory',activity.unread+' unread'));
+          if (activity?.muted) meta.append(communityElement('span','communityPostCategory','Muted'));
+          actions.append(communityButton('Open chat', () => showCollectorChat(group),'communityPrimary'),
+            communityButton('ⓘ Group info', () => showCollectorGroupInfo(group)));
+        } else {
+          const join = groupActionButton(group,filter === 'Invitations' ? 'Accept invitation' : 'Join group','join',null,() => showCollectorChat(group));
+          join.classList.add('communityPrimary');
+          actions.append(join);
+          if (filter === 'Invitations') actions.append(groupActionButton(group,'Decline','decline',null,() => showCollectorGroups(filter)));
+        }
+        body.append(actions);
+        card.append(body);
+        list.append(card);
       }
-      card.append(body);
-      list.append(card);
-    }
       if (!matches.length) list.textContent = data.length ? 'No groups match your search.' : 'No groups here yet.';
     };
     search.addEventListener('input',render);
@@ -1863,7 +1874,8 @@ async function showCollectorChat(group, state = {}) {
     if (!rows.isConnected || currentUser?.id !== viewer) return;
     const byId = new Map(data.map(m=>[m.id,m]));
     for (const message of data.reverse()) {
-      const row = communityElement('article','communityPostBody');
+      const row = communityElement('article','communityPostBody communityGroupMessage');
+      row.dataset.own = String(message.profile_id === viewer);
       row.id='group-message-'+message.id;
       const name = message.community_profiles?.display_name || 'Collector';
       const role = roles.get(message.profile_id) || 'former member';
@@ -1872,7 +1884,8 @@ async function showCollectorChat(group, state = {}) {
       },'communityAuthor'));
       const original=byId.get(message.reply_to);
       if(original) row.append(communityButton('To '+(original.community_profiles?.display_name || 'collector'),() => communityNode('group-message-'+original.id)?.scrollIntoView({block:'center'}),'communityProfileAction'));
-      row.append(communityElement('p','',message.body),communityElement('small','',new Date(message.created_at).toLocaleString()),
+      const timestamp = communityElement('small','',new Date(message.created_at).toLocaleString());
+      row.append(communityElement('p','',message.body),timestamp,
         communityButton('Reply',()=>{parent=message.id; field.placeholder='Reply to '+name+'…'; cancel.hidden=false; field.focus();},'communityProfileAction'));
       const menu=communityOptions('Message actions');
       if (message.profile_id !== currentUser?.id) {
