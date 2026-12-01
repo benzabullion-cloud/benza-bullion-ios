@@ -1843,33 +1843,73 @@ async function showCollectorChat(group, state = {}) {
   const limit = state.limit || 100;
   let parent = state.parent || null;
   let replyPreview = state.replyPreview || '';
+  let attachment = state.attachment || null;
+  let preparingPhoto = false;
   field.value = state.draft || '';
   for (const [token,id] of state.mentions || []) selected.set(token,id);
   if (parent) field.placeholder = state.placeholder || 'Reply to message…';
-  const snapshot = () => ({limit,draft:field.value,parent,replyPreview,placeholder:field.placeholder,mentions:[...selected]});
+  const snapshot = () => ({limit,draft:field.value,parent,replyPreview,attachment,placeholder:field.placeholder,mentions:[...selected]});
   const replyBar = communityElement('div','communityChatReplyBar');
   const replyLabel = communityElement('span','',replyPreview || 'Replying to message');
   const cancel = communityButton('×', () => {parent=null; replyPreview=''; replyBar.hidden=true; field.placeholder='Message the group…';});
   cancel.setAttribute('aria-label','Cancel reply');
   replyBar.append(replyLabel,cancel); replyBar.hidden = !parent;
+  const fileInput = communityElement('input');
+  fileInput.type='file'; fileInput.accept='image/*'; fileInput.hidden=true;
+  const attach = communityButton('＋', () => fileInput.click(),'communityChatAttach');
+  attach.setAttribute('aria-label','Attach a photo');
+  const preview = communityElement('div','communityChatAttachmentPreview');
+  const thumb = communityElement('img'); thumb.alt='Selected photo';
+  const remove = communityButton('×',()=>{attachment=null; renderAttachment();});
+  remove.setAttribute('aria-label','Remove attached photo');
+  preview.append(thumb,communityElement('span','','Photo ready to send'),remove);
+  function renderAttachment() {
+    preview.hidden=!attachment;
+    if (attachment) thumb.src=attachment.preview;
+    else thumb.removeAttribute('src');
+  }
+  fileInput.onchange=async()=>{
+    const file=fileInput.files?.[0]; fileInput.value='';
+    if (!file || preparingPhoto) return;
+    preparingPhoto=true; attach.disabled=send.disabled=true;
+    try {
+      const blob=await prepareBullionPhoto(file);
+      const previewData=await new Promise((resolve,reject)=>{
+        const reader=new FileReader(); reader.onload=()=>resolve(reader.result); reader.onerror=reject; reader.readAsDataURL(blob);
+      });
+      if (!composer.isConnected || currentUser?.id!==viewer) return;
+      attachment={blob,preview:previewData};
+      renderAttachment(); status.textContent='';
+    } catch {status.textContent='Couldn’t prepare this photo. Choose an image under 25 MB.';}
+    finally {preparingPhoto=false; attach.disabled=send.disabled=false;}
+  };
   const send = communityButton('Send',async () => {
-    if (!field.value.trim()) return;
-    send.disabled = true;
+    if (preparingPhoto || (!field.value.trim() && !attachment) || currentUser?.id!==viewer) return;
+    send.disabled=attach.disabled=remove.disabled=true; field.disabled=true;
     try {
       const targets = [...selected].filter(([token]) => field.value.includes(token)).map(([,id]) => id);
-      await communityData(supabaseClient.rpc('collector_group_send_tagged',{gid:group.id,message_body:field.value,parent,targets}));
+      if (attachment) {
+        const mid=crypto.randomUUID();
+        const path=viewer+'/'+group.id+'/'+mid+'.jpg';
+        await communityData(supabaseClient.storage.from('bullion-group-photos').upload(path,attachment.blob,{contentType:'image/jpeg',upsert:false}));
+        if(currentUser?.id!==viewer) throw Error('Account changed');
+        await communityData(supabaseClient.rpc('collector_group_send_photo',{gid:group.id,mid,message_body:field.value,parent,targets}));
+      } else {
+        await communityData(supabaseClient.rpc('collector_group_send_tagged',{gid:group.id,message_body:field.value,parent,targets}));
+      }
       if (field.isConnected && currentUser?.id === viewer) await showCollectorChat(group,{limit});
     } catch { status.textContent='Couldn’t send. Your message is still here.'; }
-    finally { send.disabled=false; }
+    finally {send.disabled=attach.disabled=remove.disabled=false;field.disabled=false;}
   },'communityPrimary');
-  composer.append(replyBar,field,picker,send);
+  renderAttachment();
+  composer.append(replyBar,preview,fileInput,attach,field,picker,send);
   const header = communityElement('div','communityChatHeader');
   header.append(communityButton('‹',() => showCollectorGroups()),communityElement('h3','',group.name),communityButton('ⓘ',() => showCollectorGroupInfo(group)));
   header.firstElementChild.setAttribute('aria-label','My groups'); header.lastElementChild.setAttribute('aria-label','Group info');
   panel.replaceChildren(header,rows,status,composer);
   try {
     const {data} = await communityData(supabaseClient.from('collector_group_messages')
-      .select('id,body,reply_to,created_at,profile_id,community_profiles(id,display_name,avatar_style,avatar_initials)')
+      .select('id,body,photo_path,reply_to,created_at,profile_id,community_profiles(id,display_name,avatar_style,avatar_initials)')
       .eq('group_id',group.id).order('created_at',{ascending:false}).order('id',{ascending:false}).limit(limit + 1));
     const hasOlder = data.length > limit;
     if (hasOlder) data.pop();
@@ -1878,6 +1918,10 @@ async function showCollectorChat(group, state = {}) {
     const roles = new Map(members.map(m=>[m.profile_id,m.role]));
     if (!rows.isConnected || currentUser?.id !== viewer) return;
     const byId = new Map(data.map(m=>[m.id,m]));
+    const photoPaths=data.map(m=>m.photo_path).filter(Boolean);
+    const signedPhotos=photoPaths.length ? await supabaseClient.storage.from('bullion-group-photos').createSignedUrls(photoPaths,120) : {data:[]};
+    if (!rows.isConnected || currentUser?.id!==viewer) return;
+    const photoUrls=new Map((signedPhotos.data||[]).filter(p=>p.signedUrl).map(p=>[p.path,p.signedUrl]));
     let previousDay = '';
     for (const message of data.reverse()) {
       const date = new Date(message.created_at);
@@ -1897,13 +1941,19 @@ async function showCollectorChat(group, state = {}) {
       },'communityAuthor');
       row.append(byline);
       const original=byId.get(message.reply_to);
-      if(original) row.append(communityButton((original.community_profiles?.display_name || 'Collector')+' · '+original.body.slice(0,100),() => communityNode('group-message-'+original.id)?.scrollIntoView({block:'center'}),'communityChatQuote'));
+      if(original) row.append(communityButton((original.community_profiles?.display_name || 'Collector')+' · '+(original.body || 'Photo').slice(0,100),() => communityNode('group-message-'+original.id)?.scrollIntoView({block:'center'}),'communityChatQuote'));
       else if(message.reply_to) row.append(communityElement('small','communityChatQuote','Earlier message'));
       const timestamp = communityElement('small','',date.toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'}));
       timestamp.title = date.toLocaleString();
-      row.append(communityElement('p','',message.body));
+      if(message.photo_path) {
+        const url=photoUrls.get(message.photo_path);
+        if(url){const photo=communityElement('img'); photo.alt='Group photo'; photo.loading='lazy'; photo.src=url;
+          const button=communityButton('',()=>openCommunityPhoto(photo),'communityGroupPhoto'); button.setAttribute('aria-label','Enlarge group photo');button.append(photo);row.append(button);
+        } else row.append(communityElement('small','','Photo unavailable'));
+      }
+      if(message.body) row.append(communityElement('p','',message.body));
       const footer = communityElement('div','communityChatFooter');
-      const reply = communityButton('↩',()=>{parent=message.id; replyPreview=name+' · '+message.body.slice(0,100); replyLabel.textContent=replyPreview; replyBar.hidden=false; field.focus();},'communityProfileAction');
+      const reply = communityButton('↩',()=>{parent=message.id; replyPreview=name+' · '+(message.body || 'Photo').slice(0,100); replyLabel.textContent=replyPreview; replyBar.hidden=false; field.focus();},'communityProfileAction');
       reply.setAttribute('aria-label','Reply to '+name);
       footer.append(timestamp,reply);
       const menu=communityOptions('Message actions');
