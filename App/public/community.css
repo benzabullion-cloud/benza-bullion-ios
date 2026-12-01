@@ -536,3 +536,9 @@ html.collectorChatActive body:has(#newsScreen.show #groupsPanel:not([hidden]) .c
 .communityGroupDanger>button{color:var(--text);background:var(--surface2)}
 .communityGroupDanger>button:has(svg path[d^="M4 7"]){color:#d85e60;border-color:color-mix(in srgb,#d85e60 45%,var(--border))}
 .communityGroupDanger small{color:var(--muted);font-size:11px;line-height:1.4}
+
+/* Reuse Community resource and moderation controls on the Groups landing page. */
+#groupsBody .communityResources{margin:0;align-items:center}
+#groupsBody .communityGroupsToolbar{display:flex;flex-direction:row;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin:0}
+#groupsBody .communityGroupsToolbar>button{width:auto;min-height:40px;margin:0;font-size:13px}
+#groupsBody .communityGroupsToolbar>button[hidden]{display:none!important}
