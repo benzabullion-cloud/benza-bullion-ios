@@ -441,10 +441,12 @@ async function processCommunityReviewAlerts() {
   return sent;
 }
 
-async function processCommunityActivityPush() {
-  const {data,error} = await supabase.rpc("benza_pending_community_activity_push");
+async function processCommunityActivityPush(groups = false) {
+  const {data,error} = await supabase.rpc(groups ? "benza_pending_group_push" : "benza_pending_community_activity_push");
   if (error) throw error;
   const messages: Record<string,string> = {
+    group_invite:"You have a group invitation.", group_reply:"Someone replied to your group message.",
+    group_mention:"A collector mentioned you in a group.",
     follow:"A collector followed you.", like:"A collector liked your post.",
     reply:"Someone replied to your comment.", mention:"A collector mentioned you.",
     comment:"There’s new discussion on your post.", report:"Published Community content needs review."
@@ -456,6 +458,7 @@ async function processCommunityActivityPush() {
     if (reserved.error) throw reserved.error;
     const report = row.kind === "report";
     let route = "community-thread/" + row.post_id + "/" + (row.comment_id ?? "");
+    if (groups) route = "community-thread/" + (row.kind === "group_invite" ? "invites/" : "group/") + row.group_id;
     if (report) route = "community-review";
     if (row.kind === "follow") route = "community-thread/profile/" + row.event_key;
     let delivered = false;
@@ -1072,6 +1075,11 @@ Deno.serve(async (req) => {
       await processCommunityActivityPush();
     } catch (error) {
       console.error("Community activity push failed", error);
+    }
+    try {
+      await processCommunityActivityPush(true);
+    } catch (error) {
+      console.error("Group activity push failed",error);
     }
     let communityReviews = 0;
     try {
