@@ -1603,11 +1603,11 @@ async function resolveBullionReports(postId) {
 
 async function showCollectorGroups(filter = 'My groups') {
   const panel = communityNode('groupsBody');
-  const tabs = communityElement('div', 'communityFilters');
+  const tabs = communityElement('div', 'communityFilters communityGroupTabs');
   const list = communityElement('div', 'communityFeed');
   panel.replaceChildren(communityButton('Create group', createCollectorGroup, 'communityPrimary communityEditPill'), tabs, list);
-  for (const option of ['My groups','Created by me','I lead','Discover','Invitations']) {
-    const button = communityButton(option, () => showCollectorGroups(option));
+  for (const [option,label] of [['My groups','Mine'],['Manage','Manage'],['Discover','Discover'],['Invitations','Invites']]) {
+    const button = communityButton(label, () => showCollectorGroups(option));
     button.setAttribute('aria-pressed', option === filter);
     tabs.append(button);
   }
@@ -1627,10 +1627,9 @@ async function showCollectorGroups(filter = 'My groups') {
       query = query.in('id',invites.map(i => i.group_id));
     } else if (filter === 'Discover') query = query.eq('is_private',false);
     else {
-      const ids = [...roles.keys()].filter(id => filter !== 'I lead' || roles.get(id) !== 'member');
+      const ids = [...roles.keys()].filter(id => filter !== 'Manage' || roles.get(id) !== 'member');
       if (!ids.length) { list.textContent = 'No groups here yet.'; return; }
       query = query.in('id',ids);
-      if (filter === 'Created by me') query = query.eq('creator_id',viewer);
     }
     const {data} = await communityData(query.order('name'));
     const {data: activity} = await communityData(supabaseClient.rpc('collector_group_activity'));
@@ -1792,7 +1791,7 @@ async function createCollectorGroup() {
   const fields = [['Group name',name],['Privacy',privacy],['Bio (optional)',bio],['Topic (optional)',topic],['Avatar finish',finish],['Initials (optional)',initials]];
   openCommunityDialog('Create group',fields.map(([label,input]) => communityFormField(label,input)),'Create group',async () => {
     await communityData(supabaseClient.rpc('collector_group_create',{group_name:name.value,group_bio:bio.value,group_topic:topic.value,private_group:privacy.selectedIndex===0,avatar_finish:finish.value,avatar_initials:initials.value}));
-    await showCollectorGroups('Created by me');
+    await showCollectorGroups('Manage');
   });
 }
 
@@ -1833,7 +1832,7 @@ function inviteCollector(group) {
 
 async function showCollectorChat(group, state = {}) {
   const panel = communityNode('groupsBody');
-  const rows = communityElement('div','communityFeed'), status = communityElement('p','communityStatus');
+  const rows = communityElement('div','communityFeed communityChatThread'), status = communityElement('p','communityStatus');
   status.setAttribute('role','status');
   const field = communityElement('textarea');
   field.maxLength = 2000; field.placeholder = 'Message the group…'; field.setAttribute('aria-label','Group message');
@@ -1843,12 +1842,16 @@ async function showCollectorChat(group, state = {}) {
   const viewer = currentUser?.id;
   const limit = state.limit || 100;
   let parent = state.parent || null;
+  let replyPreview = state.replyPreview || '';
   field.value = state.draft || '';
   for (const [token,id] of state.mentions || []) selected.set(token,id);
   if (parent) field.placeholder = state.placeholder || 'Reply to message…';
-  const snapshot = () => ({limit,draft:field.value,parent,placeholder:field.placeholder,mentions:[...selected]});
-  const cancel = communityButton('Cancel reply', () => {parent=null; cancel.hidden=true; field.placeholder='Message the group…';});
-  cancel.hidden = !parent;
+  const snapshot = () => ({limit,draft:field.value,parent,replyPreview,placeholder:field.placeholder,mentions:[...selected]});
+  const replyBar = communityElement('div','communityChatReplyBar');
+  const replyLabel = communityElement('span','',replyPreview || 'Replying to message');
+  const cancel = communityButton('×', () => {parent=null; replyPreview=''; replyBar.hidden=true; field.placeholder='Message the group…';});
+  cancel.setAttribute('aria-label','Cancel reply');
+  replyBar.append(replyLabel,cancel); replyBar.hidden = !parent;
   const send = communityButton('Send',async () => {
     if (!field.value.trim()) return;
     send.disabled = true;
@@ -1859,9 +1862,11 @@ async function showCollectorChat(group, state = {}) {
     } catch { status.textContent='Couldn’t send. Your message is still here.'; }
     finally { send.disabled=false; }
   },'communityPrimary');
-  composer.append(cancel,field,picker,send);
-  panel.replaceChildren(communityButton('‹ My groups',() => showCollectorGroups()),communityElement('h3','',group.name),
-    communityButton('ⓘ Group info',() => showCollectorGroupInfo(group)),rows,status,composer);
+  composer.append(replyBar,field,picker,send);
+  const header = communityElement('div','communityChatHeader');
+  header.append(communityButton('‹',() => showCollectorGroups()),communityElement('h3','',group.name),communityButton('ⓘ',() => showCollectorGroupInfo(group)));
+  header.firstElementChild.setAttribute('aria-label','My groups'); header.lastElementChild.setAttribute('aria-label','Group info');
+  panel.replaceChildren(header,rows,status,composer);
   try {
     const {data} = await communityData(supabaseClient.from('collector_group_messages')
       .select('id,body,reply_to,created_at,profile_id,community_profiles(id,display_name,avatar_style,avatar_initials)')
@@ -1879,21 +1884,26 @@ async function showCollectorChat(group, state = {}) {
       row.id='group-message-'+message.id;
       const name = message.community_profiles?.display_name || 'Collector';
       const role = roles.get(message.profile_id) || 'former member';
-      row.append(communityButton(name+' | '+role[0].toUpperCase()+role.slice(1),() => {
+      const byline = communityButton(name+' | '+role[0].toUpperCase()+role.slice(1),() => {
         openBullionNewsSection('community'); void showBullionGallery(message.profile_id===currentUser?.id?'mine':'profile',message.profile_id);
-      },'communityAuthor'));
+      },'communityAuthor');
+      row.append(byline);
       const original=byId.get(message.reply_to);
-      if(original) row.append(communityButton('To '+(original.community_profiles?.display_name || 'collector'),() => communityNode('group-message-'+original.id)?.scrollIntoView({block:'center'}),'communityProfileAction'));
+      if(original) row.append(communityButton((original.community_profiles?.display_name || 'Collector')+' · '+original.body.slice(0,100),() => communityNode('group-message-'+original.id)?.scrollIntoView({block:'center'}),'communityChatQuote'));
+      else if(message.reply_to) row.append(communityElement('small','communityChatQuote','Earlier message'));
       const timestamp = communityElement('small','',new Date(message.created_at).toLocaleString());
-      row.append(communityElement('p','',message.body),timestamp,
-        communityButton('Reply',()=>{parent=message.id; field.placeholder='Reply to '+name+'…'; cancel.hidden=false; field.focus();},'communityProfileAction'));
+      row.append(communityElement('p','',message.body));
+      const footer = communityElement('div','communityChatFooter');
+      const reply = communityButton('↩',()=>{parent=message.id; replyPreview=name+' · '+message.body.slice(0,100); replyLabel.textContent=replyPreview; replyBar.hidden=false; field.focus();},'communityProfileAction');
+      reply.setAttribute('aria-label','Reply to '+name);
+      footer.append(timestamp,reply);
       const menu=communityOptions('Message actions');
       if (message.profile_id !== currentUser?.id) {
         menu.append(communityButton('Report message',() => reportCollectorGroup(group,message.id)),
           communityButton('Block collector',() => blockBullionCollector(message.profile_id,async () => {
             if (rows.isConnected && currentUser?.id === viewer) {
               const next = snapshot();
-              if (next.parent === message.id) { next.parent = null; next.placeholder = 'Message the group…'; }
+              if (next.parent === message.id) { next.parent = null; next.replyPreview = ''; next.placeholder = 'Message the group…'; }
               next.mentions = next.mentions.filter(([,id]) => id !== message.profile_id);
               await showCollectorChat(group,next);
             }
@@ -1906,7 +1916,7 @@ async function showCollectorChat(group, state = {}) {
           catch { status.textContent='Couldn’t remove this message.'; }
         }));
       }
-      row.append(menu);
+      footer.append(menu); row.append(footer);
       rows.append(row);
     }
     if (!data.length) status.textContent='Start the conversation.';
