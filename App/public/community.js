@@ -403,6 +403,7 @@ async function loadBullionGallery(append = false, filterOnly = false) {
 
     let reports = [];
     let commentFlags = [];
+    let groupReports = [];
     let query = supabaseClient.from('community_posts')
       .select('id,author_id,metal,item_type,caption,photo_path,public_photo_path,status,created_at,published_at,review_reason,community_profiles(display_name,avatar_style,avatar_initials),community_likes(count),community_comments(count)');
     if (view === 'mine') {
@@ -417,6 +418,13 @@ async function loadBullionGallery(append = false, filterOnly = false) {
           .is('resolved_at', null).eq('community_comments.community_posts.status', 'approved')
           .order('created_at').limit(100)) : {data:[]}
       ]);
+      if (!append) {
+        const result = await supabaseClient.from('collector_group_reports').select('id,group_name,message_body,reason')
+          .is('resolved_at',null).order('created_at').limit(100);
+        if (!communityCurrent(request,userId)) return;
+        if (result.error) feed.append(communityElement('p','communityStatus','Group reports could not be loaded.'));
+        else groupReports = result.data;
+      }
       commentFlags = flags.data;
       reports = result.data || [];
       const reportedIds = [...new Set(reports.map(report => report.post_id))];
@@ -471,6 +479,7 @@ async function loadBullionGallery(append = false, filterOnly = false) {
     if (filterOnly) {
       feed.querySelectorAll('.communityPost,.communityMyPostsEmpty,.communityFilterRetry').forEach(node => node.remove());
     }
+    if (groupReports.length) feed.append(renderGroupReports(groupReports));
     if (commentFlags.length) feed.append(renderFlaggedBullionComments(commentFlags));
     if (profileCard) {
       if (view === 'profile' && author !== userId) {
@@ -509,7 +518,7 @@ async function loadBullionGallery(append = false, filterOnly = false) {
     for (const post of posts) {
       feed.append(renderBullionPost(post, signed.get(communityPhotoPath(post)), liked, followed, reports, blockedIds));
     }
-    communityStatus(posts.length || commentFlags.length || append || showProfilePosts ? '' : {
+    communityStatus(posts.length || groupReports.length || commentFlags.length || append || showProfilePosts ? '' : {
       conversation:'This conversation is no longer available.',
       discover:discoverMetal || discoverType ? 'No posts match these filters.' : 'No published posts yet. Start a bullion discussion or share a photo.',
       following:'No approved posts from collectors you follow yet.',
@@ -1650,6 +1659,10 @@ async function showCollectorGroups(filter = 'My groups') {
       if (filter === 'Created by me') query = query.eq('creator_id',viewer);
     }
     const {data} = await communityData(query.order('name'));
+    const {data: activity} = await communityData(supabaseClient.rpc('collector_group_activity'));
+    const byGroup = new Map(activity.map(item => [item.group_id,item]));
+    if (filter !== 'Discover' && filter !== 'Invitations') data.sort((a,b) =>
+      (byGroup.get(b.id)?.latest || '').localeCompare(byGroup.get(a.id)?.latest || ''));
     if (currentUser?.id !== viewer || !list.isConnected) return;
     for (const group of data) {
       const card = communityElement('article','communityPost');
@@ -1658,6 +1671,8 @@ async function showCollectorGroups(filter = 'My groups') {
       if (group.bio) body.append(communityElement('p','',group.bio));
       if (group.topic) body.append(communityElement('span','communityPostCategory',group.topic));
       if (roles.has(group.id)) {
+        const activity = byGroup.get(group.id);
+        if (activity?.unread) body.append(communityElement('span','communityPostCategory',activity.unread+' unread'));
         body.append(communityButton('Open chat', () => showCollectorChat(group),'communityPrimary'),
           communityButton('ⓘ Group info', () => showCollectorGroupInfo(group)));
       } else {
@@ -1697,6 +1712,10 @@ async function showCollectorGroupInfo(group) {
       a.community_profiles.display_name.localeCompare(b.community_profiles.display_name));
     const myRole = members.find(m => m.profile_id === viewer)?.role;
     panel.insertBefore(communityButton('Open chat', () => showCollectorChat(group)),heading);
+    const {data: preference} = await communityData(supabaseClient.from('collector_group_members').select('muted').eq('group_id',group.id).eq('profile_id',viewer).single());
+    if (!list.isConnected || currentUser?.id !== viewer) return;
+    panel.insertBefore(groupActionButton(group,preference.muted ? 'Unmute group' : 'Mute group',preference.muted ? 'unmute' : 'mute',null,() => showCollectorGroupInfo(group)),heading);
+    panel.insertBefore(communityButton('Report group',() => reportCollectorGroup(group)),heading);
     if (myRole === 'owner' || myRole === 'leader') panel.insertBefore(communityButton('Invite collector', () => inviteCollector(group)),heading);
     if (myRole && myRole !== 'owner') panel.append(groupActionButton(group,'Leave group','leave',null,() => showCollectorGroups()));
     heading.textContent = 'Members (' + members.length + ')';
@@ -1810,15 +1829,16 @@ async function showCollectorChat(group) {
       if(original) row.append(communityButton('To '+(original.community_profiles?.display_name || 'collector'),() => communityNode('group-message-'+original.id)?.scrollIntoView({block:'center'}),'communityProfileAction'));
       row.append(communityElement('p','',message.body),communityElement('small','',new Date(message.created_at).toLocaleString()),
         communityButton('Reply',()=>{parent=message.id; field.placeholder='Reply to '+name+'…'; cancel.hidden=false; field.focus();},'communityProfileAction'));
+      const menu=communityOptions('Message actions');
+      if (message.profile_id !== currentUser?.id) menu.append(communityButton('Report message',() => reportCollectorGroup(group,message.id)));
       if (message.profile_id===currentUser?.id || ['owner','leader'].includes(roles.get(currentUser?.id))) {
-        const menu=communityOptions('Message actions');
         menu.append(communityButton('Remove message',async () => {
           if (!window.confirm('Remove this message?')) return;
           try { await communityData(supabaseClient.rpc('collector_group_remove_message',{mid:message.id})); if(row.isConnected) await showCollectorChat(group); }
           catch { status.textContent='Couldn’t remove this message.'; }
         }));
-        row.append(menu);
       }
+      row.append(menu);
       rows.append(row);
     }
     if (!data.length) status.textContent='Start the conversation.';
@@ -1843,4 +1863,37 @@ async function showCollectorChat(group) {
     setTimeout(checkUpdates,10000);
     await communityData(supabaseClient.rpc('collector_group_action',{gid:group.id,action:'read'}));
   } catch { status.textContent='Couldn’t load this conversation.'; }
+}
+
+function reportCollectorGroup(group,messageId=null) {
+  const reason=communityElement('textarea');
+  reason.required=true;
+  reason.maxLength=240;
+  openCommunityDialog(messageId?'Report message':'Report group',[communityFormField('Reason',reason)],'Send report',async () => {
+    await communityData(supabaseClient.rpc('collector_group_report',{gid:group.id,mid:messageId,explanation:reason.value}));
+    window.alert('Report sent to Community moderators.');
+  });
+}
+
+function renderGroupReports(reports) {
+  const section=communityElement('section','communityFeed');
+  section.append(communityElement('h3','','Group reports'));
+  for(const report of reports) {
+    const card=communityElement('article','communityPostBody');
+    card.append(communityElement('strong','',report.group_name));
+    if(report.message_body) card.append(communityElement('p','',report.message_body));
+    card.append(communityElement('p','','Reason: '+report.reason));
+    for (const remove of [false,true]) {
+      const label=remove?(report.message_body?'Remove message':'Remove group'):'Resolve report';
+      card.append(communityButton(label,async () => {
+        if(remove && !window.confirm(label+' from '+report.group_name+'?')) return;
+        try {
+          await communityData(supabaseClient.rpc('collector_group_review',{report:report.id,remove_content:remove}));
+          await loadBullionGallery();
+        } catch {communityStatus('Couldn’t update this report.');}
+      }));
+    }
+    section.append(card);
+  }
+  return section;
 }
