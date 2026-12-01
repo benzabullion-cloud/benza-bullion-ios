@@ -509,3 +509,30 @@ html.collectorChatActive body:has(#newsScreen.show #groupsPanel:not([hidden]) .c
  display:block!important;flex:0 0 24px;width:24px!important;height:24px!important;
  padding:0!important;margin:0!important;transform:none!important;
 }
+
+/* Group profile and compact member management. */
+.communityGroupInfo{display:grid;gap:12px;min-width:0}
+.communityGroupInfo .communityGroupInfoBack{justify-self:start;width:auto;min-height:40px;padding:6px 12px;border-radius:10px;font-size:13px}
+.communityGroupInfoHero{display:grid;grid-template-columns:52px minmax(0,1fr);align-items:center;gap:10px;padding:14px;border:1px solid var(--border);border-radius:18px;background:linear-gradient(135deg,color-mix(in srgb,var(--gold) 9%,var(--surface)),var(--surface))}
+.communityGroupInfoHero>.communityAvatar{width:52px;height:52px}
+.communityGroupInfoIdentity{min-width:0}
+.communityGroupInfoIdentity h3{margin:0 0 5px;font-size:18px;overflow-wrap:anywhere}
+.communityGroupInfoBio{grid-column:1/-1;margin:0;color:var(--muted);font-size:13px;line-height:1.45;overflow-wrap:anywhere}
+.communityGroupInfoActions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.communityGroupInfoActions>button,.communityGroupDanger>button{display:flex;align-items:center;justify-content:flex-start;gap:8px;min-height:44px;padding:9px 12px;border-radius:12px;font-size:13px;text-align:left}
+.communityGroupInfoActions svg,.communityGroupDanger svg{width:18px;height:18px;flex:0 0 18px}
+.communityGroupMemberSection{display:grid;gap:8px;min-width:0}
+.communityGroupMemberSection h4{margin:4px 0;font-size:15px}
+.communityGroupMemberList{display:grid;gap:6px;min-width:0}
+.communityGroupMemberRow{display:flex;align-items:center;gap:4px;min-width:0;padding:4px 8px;border:1px solid var(--border);border-radius:12px;background:var(--surface)}
+.communityGroupMemberRow .communityGroupMemberLink{display:flex!important;flex-direction:row!important;align-items:center;justify-content:flex-start;gap:8px;min-width:0;flex:1;padding:4px 0;text-align:left;min-height:44px}
+.communityGroupMemberLink>.communityAvatar{width:32px;height:32px;flex:0 0 32px}
+.communityGroupMemberLink>strong{flex:1;min-width:0;overflow-wrap:anywhere;font-size:13px}
+.communityGroupMemberRole{font-size:11px;color:var(--muted);flex-shrink:0}
+.communityGroupMemberRole[data-role=owner],.communityGroupMemberRole[data-role=leader]{color:var(--gold)}
+.communityGroupMemberRow>.communityPostOptions{flex-shrink:0;margin:0}
+.communityGroupDanger{display:grid;gap:8px;padding-top:10px;border-top:1px solid var(--border)}
+.communityGroupDanger[hidden]{display:none}
+.communityGroupDanger>button{color:var(--text);background:var(--surface2)}
+.communityGroupDanger>button:has(svg path[d^="M4 7"]){color:#d85e60;border-color:color-mix(in srgb,#d85e60 45%,var(--border))}
+.communityGroupDanger small{color:var(--muted);font-size:11px;line-height:1.4}
