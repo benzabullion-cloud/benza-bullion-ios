@@ -434,7 +434,7 @@ async function loadBullionGallery(append = false, filterOnly = false) {
           .order('created_at').limit(100)) : {data:[]}
       ]);
       if (!append) {
-        const result = await supabaseClient.from('collector_group_reports').select('id,group_name,message_body,reason')
+        const result = await supabaseClient.from('collector_group_reports').select('id,group_name,message_id,message_body,reason')
           .is('resolved_at',null).order('created_at').limit(100);
         if (!communityCurrent(request,userId)) return;
         if (result.error) feed.append(communityElement('p','communityStatus','Group reports could not be loaded.'));
@@ -2034,11 +2034,47 @@ function reportCollectorGroup(group,messageId=null) {
 
 function renderGroupReports(reports) {
   const section=communityElement('section','communityFeed');
+  const reviewer=currentUser?.id;
   section.append(communityElement('h3','','Group reports'));
   for(const report of reports) {
     const card=communityElement('article','communityPostBody');
     card.append(communityElement('strong','',report.group_name));
-    if(report.message_id) card.append(communityElement('p','',report.message_body || 'Picture message'));
+    if(report.message_id) {
+      if(report.message_body) card.append(communityElement('p','',report.message_body));
+      const preview=communityElement('div','communityGroupReviewPhoto');
+      preview.setAttribute('aria-live','polite');
+      card.append(preview);
+      async function loadReportedPhoto(open=false) {
+        if (!card.isConnected || currentUser?.id!==reviewer) return;
+        preview.replaceChildren(communityElement('small','','Checking attachment…'));
+        try {
+          const {data:path,error}=await supabaseClient.rpc('collector_group_report_photo',{report:report.id});
+          if(error) throw error;
+          if (!card.isConnected || currentUser?.id!==reviewer) return;
+          if (!path) {
+            preview.replaceChildren();
+            if(!report.message_body) preview.append(communityElement('small','','Reported message or picture is no longer available.'));
+            return;
+          }
+          const signed=await supabaseClient.storage.from('bullion-group-photos').createSignedUrl(path,120);
+          if(signed.error || !signed.data?.signedUrl) throw signed.error || Error('Photo unavailable');
+          if (!card.isConnected || currentUser?.id!==reviewer) return;
+          const photo=communityElement('img'); photo.alt='Reported group picture'; photo.src=signed.data.signedUrl;
+          photo.onerror=()=>{
+            if(photo.isConnected) preview.replaceChildren(communityButton('Reload picture',()=>loadReportedPhoto(),'communityProfileAction'));
+          };
+          const button=communityButton('',()=>loadReportedPhoto(true),'communityGroupReviewPhotoButton');
+          button.setAttribute('aria-label','Enlarge reported picture');
+          button.append(photo);
+          preview.replaceChildren(communityElement('small','','Reported picture · Moderator review'),button);
+          if(open) openCommunityPhoto(photo);
+        } catch {
+          if(card.isConnected && currentUser?.id===reviewer) preview.replaceChildren(communityElement('small','','Unable to load reported picture.'),communityButton('Retry',()=>loadReportedPhoto(),'communityProfileAction'));
+        }
+      }
+      // Do not retrieve reported media until the moderator explicitly requests it.
+      preview.append(communityButton('Check picture attachment',()=>loadReportedPhoto(),'communityProfileAction'));
+    }
     card.append(communityElement('p','','Reason: '+report.reason));
     for (const remove of [false,true]) {
       const label=remove?(report.message_id?'Remove message':'Remove group'):'Resolve report';
