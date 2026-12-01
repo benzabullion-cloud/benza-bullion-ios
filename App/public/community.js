@@ -1632,6 +1632,8 @@ async function showCollectorGroups(filter = 'My groups', inviteView='received') 
       button.setAttribute('aria-pressed',String(inviteView===value));subnav.append(button);
     }
     panel.insertBefore(subnav,list);
+    const createInvite=communityButton('＋ Create invite',()=>chooseCollectorInviteGroup(),'communityPrimary communityCreateInvite');
+    panel.insertBefore(createInvite,subnav);
     if(inviteView==='sent'){
       try{
         const {data}=await communityData(supabaseClient.rpc('collector_group_sent_invites'));
@@ -1865,6 +1867,28 @@ async function editCollectorGroup(group) {
   } catch { window.alert('Couldn’t load group settings.'); }
 }
 
+async function chooseCollectorInviteGroup(){
+  const viewer=currentUser?.id;
+  if(!viewer)return;
+  try{
+    const {data:memberships}=await communityData(supabaseClient.from('collector_group_members').select('group_id,role').eq('profile_id',viewer).in('role',['owner','leader']));
+    if(currentUser?.id!==viewer || communityNode('groupsPanel').hidden)return;
+    if(!memberships.length){window.alert('You must be a group owner or leader to invite collectors.');return;}
+    const {data:groups}=await communityData(supabaseClient.from('collector_groups').select('id,name').in('id',memberships.map(m=>m.group_id)).order('name'));
+    if(currentUser?.id!==viewer || communityNode('groupsPanel').hidden)return;
+    if(!groups.length){window.alert('No eligible groups found.');return;}
+    if(groups.length===1){inviteCollector(groups[0]);return;}
+    const dialog=communityElement('dialog','communityListDialog');
+    dialog.setAttribute('aria-label','Choose a group to invite to');
+    const header=communityElement('header','communityProfileHead');
+    header.append(communityElement('h3','','Choose a group'),communityButton('Close',()=>dialog.close()));
+    const list=communityElement('div','communityListScroll');
+    for(const group of groups)list.append(communityButton(group.name,()=>{dialog.close();if(currentUser?.id===viewer)inviteCollector(group);},'communityPersonResult'));
+    dialog.append(header,list);dialog.addEventListener('close',()=>dialog.remove(),{once:true});
+    document.body.append(dialog);dialog.showModal();
+  }catch{window.alert('Couldn’t load your groups. Try again.');}
+}
+
 function inviteCollector(group) {
   const name = communityElement('input');
   name.required = true; name.autocomplete='off'; name.maxLength=32;
@@ -1901,6 +1925,49 @@ function inviteCollector(group) {
     await communityData(supabaseClient.rpc('collector_group_action',{gid:group.id,action:'invite',target}));
     if(currentUser?.id===viewer) await showCollectorGroups('Invitations','sent');
   });
+}
+
+// Size the conversation to the real visible viewport, not a guessed message height.
+let collectorChatLayoutCleanup=null;
+function bindCollectorChatViewport(composer,thread){
+  collectorChatLayoutCleanup?.();
+  const screen=communityNode('newsScreen'),root=document.documentElement;
+  const visual=window.visualViewport;
+  let restingHeight=visual?.height||window.innerHeight;
+  let raf=0;
+  const active=()=>composer.isConnected && screen.classList.contains('show') && !communityNode('groupsPanel').hidden;
+  const update=()=>{
+    if(!active()){cleanup();return;}
+    const h=visual?.height||window.innerHeight;
+    const focused=composer.contains(document.activeElement) && document.activeElement?.matches('textarea,input:not([type=file])');
+    if(!focused)restingHeight=Math.max(h,window.innerHeight);
+    const keyboard=(focused || root.classList.contains('collectorChatKeyboard')) && restingHeight-h>100;
+    const near=thread.scrollHeight-thread.scrollTop-thread.clientHeight<80;
+    root.classList.toggle('collectorChatKeyboard',keyboard);
+    screen.style.setProperty('--collector-chat-height',h+'px');
+    screen.style.setProperty('--collector-chat-top',(visual?.offsetTop||0)+'px');
+    screen.scrollTop=0;
+    if(near)thread.scrollTop=thread.scrollHeight;
+  };
+  const schedule=()=>{cancelAnimationFrame(raf);raf=requestAnimationFrame(update);};
+  const observer=new MutationObserver(()=>{if(!active())cleanup();else schedule();});
+  const cleanup=()=>{
+    cancelAnimationFrame(raf);observer.disconnect();
+    visual?.removeEventListener('resize',schedule);visual?.removeEventListener('scroll',schedule);
+    window.removeEventListener('resize',schedule);
+    composer.removeEventListener('focusin',schedule);composer.removeEventListener('focusout',schedule);
+    root.classList.remove('collectorChatKeyboard');
+    screen.style.removeProperty('--collector-chat-height');screen.style.removeProperty('--collector-chat-top');
+    if(collectorChatLayoutCleanup===cleanup)collectorChatLayoutCleanup=null;
+  };
+  collectorChatLayoutCleanup=cleanup;
+  visual?.addEventListener('resize',schedule);visual?.addEventListener('scroll',schedule);
+  window.addEventListener('resize',schedule);
+  composer.addEventListener('focusin',schedule);composer.addEventListener('focusout',schedule);
+  observer.observe(screen,{attributes:true,attributeFilter:['class']});
+  observer.observe(communityNode('groupsPanel'),{attributes:true,attributeFilter:['hidden']});
+  observer.observe(communityNode('groupsBody'),{childList:true});
+  schedule();
 }
 
 async function showCollectorChat(group, state = {}) {
@@ -1991,6 +2058,7 @@ async function showCollectorChat(group, state = {}) {
   const viewport=communityElement('div','communityChatViewport');
   viewport.append(rows);
   panel.replaceChildren(header,viewport,status,composer);
+  bindCollectorChatViewport(composer,viewport);
   try {
     const {data} = await communityData(supabaseClient.from('collector_group_messages')
       .select('id,body,photo_path,reply_to,created_at,profile_id,community_profiles(id,display_name,avatar_style,avatar_initials)')
