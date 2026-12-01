@@ -413,3 +413,12 @@ html[data-theme="dark"] .communityPostCategory[data-metal]{
 #groupsBody .communityChatAttachmentPreview img{width:64px;height:64px;object-fit:contain;border-radius:8px;background:var(--surface)}
 #groupsBody .communityChatAttachmentPreview span{flex:1;min-width:0;font-size:12px;color:var(--muted)}
 #groupsBody .communityChatAttachmentPreview button{min-height:44px;min-width:44px}
+
+/* Keep the chat input outside the independently scrolling message thread. */
+#groupsBody:has(>.communityChatViewport){display:flex;flex-direction:column;gap:8px;min-height:0}
+#groupsBody>.communityChatViewport{min-height:100px;height:clamp(100px,calc(100dvh - 370px),720px);overflow-y:auto;overscroll-behavior-y:contain;padding:4px 2px;scrollbar-width:thin}
+#groupsBody>.communityGroupComposer{flex-shrink:0;min-width:0}
+#groupsBody .communityGroupComposer>.communityChatAttach{grid-column:1;grid-row:2;justify-self:stretch}
+#groupsBody .communityGroupComposer textarea{resize:none;max-height:96px}
+#groupsBody .communityChatViewport .communityChatThread{min-width:0}
+#groupsBody .communityChatViewport>.communityChatThread>.communityGroupMessage{flex-shrink:0}
