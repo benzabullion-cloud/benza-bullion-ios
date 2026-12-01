@@ -431,3 +431,19 @@ html[data-theme="dark"] .communityPostCategory[data-metal]{
 .communityGroupReviewPhotoButton>img{display:block;width:100%;height:auto;max-height:260px;object-fit:contain}
 .communityGroupReviewPhoto>button.communityProfileAction{justify-self:start;min-height:44px}
 .communityGroupReviewPhotoButton:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+
+/* Compact conversation chrome and full-size picture viewer, scoped to Groups. */
+#groupsPanel:has(.communityChatViewport)>.communityWordmark{display:none}
+#groupsBody:has(>.communityChatViewport){gap:5px}
+#groupsBody .communityChatHeader{padding:0;gap:4px;grid-template-columns:40px minmax(0,1fr) 40px}
+#groupsBody .communityChatHeader h3{font-size:15px}
+#groupsBody .communityChatHeader button{min-height:40px;font-size:19px}
+#groupsBody>.communityChatViewport{height:clamp(100px,calc(100dvh - 285px),800px)}
+#groupsBody .communityGroupComposer{padding:4px;gap:4px;align-items:center;border-radius:14px}
+#groupsBody .communityGroupComposer textarea{height:44px;min-height:44px;padding:9px 10px;font-size:16px}
+#groupsBody .communityChatFooter .communityProfileAction svg{width:18px;height:18px;display:block}
+.communityGroupPhotoDialog .communityPhotoFrame{min-width:100%;min-height:100%;box-sizing:border-box}
+.communityGroupPhotoDialog .communityPhotoFrame img{display:block;width:100%;height:100%;object-fit:contain;max-width:none;max-height:none}
+.communityGroupPhotoDialog .communityPhotoViewport{touch-action:none}
+.communityInviteSuggestions{display:grid;gap:4px;max-height:220px;overflow-y:auto}
+.communityInviteSuggestions .communityPersonResult{width:100%;text-align:start;min-height:44px}
