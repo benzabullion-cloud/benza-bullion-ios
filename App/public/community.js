@@ -1614,7 +1614,21 @@ async function showCollectorGroups(filter = 'My groups', inviteView='received') 
   const panel = communityNode('groupsBody');
   const tabs = communityElement('div', 'communityFilters communityGroupTabs');
   const list = communityElement('div', 'communityFeed');
-  panel.replaceChildren(communityButton('Create group', createCollectorGroup, 'communityPrimary communityEditPill'), tabs, list);
+  const resources=communityElement('div','communityResources');
+  const application=communityNode('communityPanel').querySelector('.communityResources a[href^="mailto:"]');
+  if(application)resources.append(application.cloneNode(true));
+  const toolbar=communityElement('div','communityToolbar communityGroupsToolbar');
+  const review=communityButton('Review queue',()=>openBullionNewsSection('review'),'communitySecondary');
+  review.hidden=true;
+  toolbar.append(communityButton('Create group',createCollectorGroup,'communityPrimary communityEditPill'),review);
+  panel.replaceChildren(resources,toolbar,tabs,list);
+  const account=currentUser?.id;
+  if(account)void (async()=>{
+    try{
+      const {data}=await communityData(supabaseClient.from('community_moderators').select('user_id').eq('user_id',account).maybeSingle());
+      if(review.isConnected && currentUser?.id===account)review.hidden=!data;
+    }catch{/* Fail closed: never expose the review shortcut without verified moderator membership. */}
+  })();
   for (const [option,label] of [['My groups','Joined'],['Manage','Manage'],['Discover','Discover'],['Invitations','Invites']]) {
     const button = communityButton(label, () => showCollectorGroups(option));
     button.setAttribute('aria-pressed', option === filter);
