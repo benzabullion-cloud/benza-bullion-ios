@@ -1897,7 +1897,7 @@ async function showCollectorChat(group, state = {}) {
       } else {
         await communityData(supabaseClient.rpc('collector_group_send_tagged',{gid:group.id,message_body:field.value,parent,targets}));
       }
-      if (field.isConnected && currentUser?.id === viewer) await showCollectorChat(group,{limit});
+      if (field.isConnected && currentUser?.id === viewer) await showCollectorChat(group,{limit,followLatest:true});
     } catch { status.textContent='Couldn’t send. Your message is still here.'; }
     finally {send.disabled=attach.disabled=remove.disabled=false;field.disabled=false;}
   },'communityPrimary');
@@ -1980,6 +1980,7 @@ async function showCollectorChat(group, state = {}) {
     }
     if (!data.length) status.textContent='Start the conversation.';
     const newest = data.at(-1)?.id;
+    if (state.followLatest && newest) communityNode('group-message-'+newest)?.scrollIntoView({block:'end'});
     if (hasOlder) {
       const older = communityButton('Load older messages',async () => {
         if (currentUser?.id !== viewer || !rows.isConnected) return;
@@ -1991,19 +1992,31 @@ async function showCollectorChat(group, state = {}) {
       rows.before(older);
     }
     const refresh = communityButton('Show new messages',async () => {
-      if (currentUser?.id === viewer && rows.isConnected) await showCollectorChat(group,snapshot());
+      if (currentUser?.id === viewer && rows.isConnected && !send.disabled && !preparingPhoto) await showCollectorChat(group,{...snapshot(),followLatest:true});
     });
     refresh.hidden=true;
     rows.after(refresh);
     async function checkUpdates() {
       if (!rows.isConnected || communityNode('groupsPanel').hidden || !communityNode('newsScreen').classList.contains('show') || currentUser?.id !== viewer) return;
-      if (!document.hidden) {
-        const result=await supabaseClient.from('collector_group_messages').select('id').eq('group_id',group.id).order('created_at',{ascending:false}).order('id',{ascending:false}).limit(1);
-        if (!result.error && result.data[0]?.id !== newest) refresh.hidden=false;
-      }
-      if (refresh.hidden) setTimeout(checkUpdates,10000);
+      try {
+        if (!document.hidden) {
+          const result=await supabaseClient.from('collector_group_messages').select('id').eq('group_id',group.id).order('created_at',{ascending:false}).order('id',{ascending:false}).limit(1);
+          if (!rows.isConnected || currentUser?.id !== viewer) return;
+          if (!result.error && result.data[0]?.id !== newest) {
+            const last=rows.lastElementChild?.getBoundingClientRect();
+            const nearLatest=!last || (last.bottom>=0 && last.bottom<=window.innerHeight+80);
+            const busy=preparingPhoto || send.disabled || attachment || parent || field.value.trim() || composer.contains(document.activeElement) || document.querySelector('dialog[open]') || rows.querySelector('details[open]');
+            if (nearLatest && !busy && !document.hidden && !communityNode('groupsPanel').hidden && communityNode('newsScreen').classList.contains('show')) {
+              await showCollectorChat(group,{...snapshot(),followLatest:true});
+              return;
+            }
+            refresh.hidden=false;
+          }
+        }
+      } catch { /* Retry transient connection failures on the next poll. */ }
+      if (rows.isConnected && currentUser?.id === viewer) setTimeout(checkUpdates,5000);
     }
-    setTimeout(checkUpdates,10000);
+    setTimeout(checkUpdates,5000);
     await communityData(supabaseClient.rpc('collector_group_action',{gid:group.id,action:'read'}));
   } catch { status.textContent='Couldn’t load this conversation.'; }
 }
