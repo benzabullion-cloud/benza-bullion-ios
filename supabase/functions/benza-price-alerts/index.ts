@@ -1081,6 +1081,22 @@ Deno.serve(async (req) => {
     } catch (error) {
       console.error("Group activity push failed",error);
     }
+    // Cleanup is restricted to authorized worker calls and never touches other buckets.
+    try {
+      const { data: abandoned, error: lookupError } = await supabase.rpc("collector_group_orphan_photos");
+      if (lookupError) {
+        if (lookupError.code !== "PGRST202" && lookupError.code !== "42883") throw lookupError;
+      } else {
+        const paths = (abandoned ?? []).map((row: {path: string}) => row.path)
+          .filter((path: string) => /^[0-9a-f-]{36}\/[0-9a-f-]{36}\/[0-9a-f-]{36}\.jpg$/.test(path));
+        if (paths.length) {
+          const { error: removalError } = await supabase.storage.from("bullion-group-photos").remove(paths);
+          if (removalError) throw removalError;
+        }
+      }
+    } catch (error) {
+      console.error("Group photo cleanup failed", error);
+    }
     let communityReviews = 0;
     try {
       communityReviews = await processCommunityReviewAlerts();
