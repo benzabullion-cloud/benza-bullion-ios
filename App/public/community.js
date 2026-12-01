@@ -100,11 +100,11 @@ async function showCommunityAlertSettings(panel, userId) {
   panel.replaceChildren(message);
   try {
     const [prefs, membership] = await Promise.all([
-      communityData(supabaseClient.from('community_alert_preferences').select('reply,mention,comment,likes,follows').eq('user_id',userId).maybeSingle()),
+      communityData(supabaseClient.from('community_alert_preferences').select('reply,mention,comment,likes,follows,group_invites').eq('user_id',userId).maybeSingle()),
       communityData(supabaseClient.from('community_moderators').select('review_alerts_since').eq('user_id',userId).maybeSingle())
     ]);
     if (currentUser?.id !== userId || !panel.isConnected) return;
-    const choices = [['reply','Replies to me'],['mention','@mentions'],['comment','Comments on my posts'],['likes','Likes on my posts'],['follows','New followers']];
+    const choices = [['reply','Replies to me'],['mention','@mentions'],['comment','Comments on my posts'],['likes','Likes on my posts'],['follows','New followers'],['group_invites','Group invitations']];
     if (membership.data) choices.push(['moderator','Moderator review and report alerts']);
     const switches = new Map();
     const selected = key => key === 'moderator' ? membership.data?.review_alerts_since : prefs.data?.[key];
@@ -163,6 +163,16 @@ async function showCommunityAlertSettings(panel, userId) {
 
 async function openCommunityConversation(postId, commentId) {
   if (!currentUser) return;
+  if (['group','invites'].includes(postId) && /^[a-f0-9-]{36}$/i.test(commentId)) {
+    openNews('groups');
+    if (postId === 'invites') { await showCollectorGroups('Invitations'); return; }
+    const viewer = currentUser.id;
+    const {data,error} = await supabaseClient.from('collector_group_members').select('collector_groups(id,name)').eq('profile_id',viewer).eq('group_id',commentId).maybeSingle();
+    if (currentUser?.id !== viewer || communityNode('groupsPanel').hidden) return;
+    if (!error && data?.collector_groups) await showCollectorChat(data.collector_groups);
+    else communityNode('groupsBody').prepend(communityElement('p','communityStatus','This group is unavailable.'));
+    return;
+  }
   if (postId === 'profile' && /^[a-f0-9-]{36}$/i.test(commentId)) {
     openNews();
     await showBullionGallery('profile',commentId);
@@ -967,50 +977,8 @@ function renderBullionComments(post, count, blockedIds) {
     submit.setAttribute('aria-label', comment ? 'Post reply' : 'Post comment');
     field.focus();
   }
-  const picker = communityElement('div', 'communityMentionPicker');
-  const selected = new Map();
-  let timer;
-  let searchVersion = 0;
-  function closePicker() {
-    clearTimeout(timer);
-    searchVersion++;
-    picker.replaceChildren();
-  }
-  form.addEventListener('focusout', event => {
-    if (!form.contains(event.relatedTarget)) closePicker();
-  });
-  field.addEventListener('keydown', event => {
-    if (event.key === 'Escape') closePicker();
-    if (event.key === 'ArrowDown' && picker.firstChild) {
-      event.preventDefault();
-      picker.firstChild.focus();
-    }
-  });
-  field.addEventListener('input', () => {
-    closePicker();
-    const end = field.selectionStart;
-    const match = field.value.slice(0,end).match(/(?:^|\s)@([^@\n]{0,32})$/);
-    if (!match) return;
-    const start = end - match[1].length - 1;
-    const version = searchVersion;
-    timer = setTimeout(async () => {
-      try {
-        const {data} = await communityData(supabaseClient.rpc('community_mention_candidates', {prefix:match[1]}));
-        if (version !== searchVersion || end !== field.selectionStart) return;
-        for (const profile of data) {
-          const token = '@' + profile.display_name;
-          const choice = communityButton(token, () => {
-            field.setRangeText(token + ' ', start, end, 'end');
-            selected.set(token, profile.id);
-            closePicker();
-            field.focus();
-          }, 'communityAuthor');
-          choice.onpointerdown = event => event.preventDefault();
-          picker.append(choice);
-        }
-      } catch { closePicker(); }
-    }, 150);
-  });
+  const {picker,selected,closePicker} = attachCollectorMentionPicker(form,field,prefix =>
+    supabaseClient.rpc('community_mention_candidates',{prefix}));
   form.append(context, field, submit, picker, feedback);
   form.onsubmit = async event => {
     event.preventDefault();
@@ -1794,6 +1762,9 @@ async function showCollectorChat(group) {
   status.setAttribute('role','status');
   const field = communityElement('textarea');
   field.maxLength = 2000; field.placeholder = 'Message the group…'; field.setAttribute('aria-label','Group message');
+  const composer = communityElement('div','communityGroupComposer');
+  const {picker,selected} = attachCollectorMentionPicker(composer,field,prefix =>
+    supabaseClient.rpc('collector_group_mention_candidates',{gid:group.id,prefix}));
   let parent = null;
   const cancel = communityButton('Cancel reply', () => {parent=null; cancel.hidden=true; field.placeholder='Message the group…';});
   cancel.hidden = true;
@@ -1801,13 +1772,15 @@ async function showCollectorChat(group) {
     if (!field.value.trim()) return;
     send.disabled = true;
     try {
-      await communityData(supabaseClient.rpc('collector_group_send',{gid:group.id,message_body:field.value,parent}));
+      const targets = [...selected].filter(([token]) => field.value.includes(token)).map(([,id]) => id);
+      await communityData(supabaseClient.rpc('collector_group_send_tagged',{gid:group.id,message_body:field.value,parent,targets}));
       if (field.isConnected) await showCollectorChat(group);
     } catch { status.textContent='Couldn’t send. Your message is still here.'; }
     finally { send.disabled=false; }
   },'communityPrimary');
+  composer.append(cancel,field,picker,send);
   panel.replaceChildren(communityButton('‹ My groups',() => showCollectorGroups()),communityElement('h3','',group.name),
-    communityButton('ⓘ Group info',() => showCollectorGroupInfo(group)),rows,status,cancel,field,send);
+    communityButton('ⓘ Group info',() => showCollectorGroupInfo(group)),rows,status,composer);
   try {
     const {data} = await communityData(supabaseClient.from('collector_group_messages')
       .select('id,body,reply_to,created_at,profile_id,community_profiles(id,display_name,avatar_style,avatar_initials)')
@@ -1896,4 +1869,52 @@ function renderGroupReports(reports) {
     section.append(card);
   }
   return section;
+}
+
+function attachCollectorMentionPicker(form,field,findCandidates) {
+  const picker = communityElement('div', 'communityMentionPicker');
+  const selected = new Map();
+  let timer;
+  let searchVersion = 0;
+  function closePicker() {
+    clearTimeout(timer);
+    searchVersion++;
+    picker.replaceChildren();
+  }
+  form.addEventListener('focusout', event => {
+    if (!form.contains(event.relatedTarget)) closePicker();
+  });
+  field.addEventListener('keydown', event => {
+    if (event.key === 'Escape') closePicker();
+    if (event.key === 'ArrowDown' && picker.firstChild) {
+      event.preventDefault();
+      picker.firstChild.focus();
+    }
+  });
+  field.addEventListener('input', () => {
+    closePicker();
+    const end = field.selectionStart;
+    const match = field.value.slice(0,end).match(/(?:^|\s)@([^@\n]{0,32})$/);
+    if (!match) return;
+    const start = end - match[1].length - 1;
+    const version = searchVersion;
+    timer = setTimeout(async () => {
+      try {
+        const {data} = await communityData(findCandidates(match[1]));
+        if (version !== searchVersion || end !== field.selectionStart) return;
+        for (const profile of data) {
+          const token = '@' + profile.display_name;
+          const choice = communityButton(token, () => {
+            field.setRangeText(token + ' ', start, end, 'end');
+            selected.set(token, profile.id);
+            closePicker();
+            field.focus();
+          }, 'communityAuthor');
+          choice.onpointerdown = event => event.preventDefault();
+          picker.append(choice);
+        }
+      } catch { closePicker(); }
+    }, 150);
+  });
+  return {picker,selected,closePicker};
 }
