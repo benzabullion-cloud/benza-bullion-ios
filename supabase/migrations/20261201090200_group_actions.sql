@@ -99,3 +99,18 @@ begin
 end $$;
 revoke all on function public.collector_group_create(text,text,text,boolean,text,text),public.collector_group_action(uuid,text,uuid),public.collector_group_send(uuid,text,uuid) from public,anon;
 grant execute on function public.collector_group_create(text,text,text,boolean,text,text),public.collector_group_action(uuid,text,uuid),public.collector_group_send(uuid,text,uuid) to authenticated;
+
+-- Only the current owner may change the group identity or visibility.
+create function public.collector_group_edit(gid uuid, group_name text, group_bio text, group_topic text, private_group boolean, avatar_finish text, avatar_initials text)
+returns void language plpgsql security definer set search_path='' as $$
+declare me uuid := auth.uid();
+begin
+ if me is null then raise exception 'Sign in required'; end if;
+ perform 1 from public.collector_groups where id=gid for update;
+ if not found then raise exception 'Group unavailable'; end if;
+ perform 1 from public.collector_group_members where group_id=gid and profile_id=me and role='owner' for share;
+ if not found then raise exception 'Owner required'; end if;
+ update public.collector_groups set name=trim(group_name),bio=trim(group_bio),topic=nullif(trim(group_topic),''),is_private=private_group,finish=avatar_finish,initials=upper(trim(avatar_initials)) where id=gid;
+end $$;
+revoke all on function public.collector_group_edit(uuid,text,text,text,boolean,text,text) from public,anon;
+grant execute on function public.collector_group_edit(uuid,text,text,text,boolean,text,text) to authenticated;
