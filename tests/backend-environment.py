@@ -30,7 +30,7 @@ class BackendEnvironmentTests(unittest.TestCase):
         self.assertEqual(index.count(f'{config["STAGING"]}/functions/v1/benza-storekit-entitlement'), 2)
 
     def test_integrated_internal_build_uses_production(self):
-        internal_release = {**groups, "CI_BRANCH": "release/community-groups-internal"}
+        internal_release = {"CI_WORKFLOW": "Groups Internal TestFlight 2", "CI_BRANCH": "release/community-groups-internal"}
         self.assertEqual(self.bundle(internal_release), ("production", source))
         with self.assertRaises(ValueError):
             self.bundle({**internal_release, "CI_WORKFLOW": "App Store"})
@@ -47,6 +47,8 @@ class BackendEnvironmentTests(unittest.TestCase):
         for env in (
             {**groups, "BENZA_BACKEND_ENVIRONMENT": "production"},
             {**groups, "CI_BRANCH": "main"},
+            {**groups, "CI_WORKFLOW": "Groups Internal TestFlight 2"},
+            {"CI_WORKFLOW": "Groups Internal TestFlight 2", "CI_BRANCH": "main"},
             {"CI_WORKFLOW": "App Store", "CI_BRANCH": "feature/community-groups"},
             {"CI_WORKFLOW": "App Store", "BENZA_BACKEND_ENVIRONMENT": "staging"},
         ):

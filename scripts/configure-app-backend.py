@@ -8,6 +8,7 @@ import sys
 PRODUCTION = "wblibufurkquqgcavzim.supabase.co"
 STAGING = "ntyxwzjbirqlhopjhnni.supabase.co"
 GROUPS_WORKFLOW = "Groups Internal TestFlight"
+INTEGRATED_GROUPS_WORKFLOW = "Groups Internal TestFlight 2"
 STAGING_KEY = "sb_publishable_zdIj5zF1OTng_Brl22MP1g_LRTkVAwy"
 STAGING_KEY_SHA256 = "9c98bcb4953e07ff50412de8da87f0340ee97a917ac9a1e6d4f16fb91160704e"
 
@@ -19,7 +20,11 @@ def expected_mode(env):
         "feature/community-groups": "staging",
         "release/community-groups-internal": "production",
     }
-    if workflow == GROUPS_WORKFLOW:
+    if workflow == INTEGRATED_GROUPS_WORKFLOW:
+        if branch != "release/community-groups-internal":
+            raise ValueError("Groups Internal TestFlight 2 requires the integration branch")
+        mode = "production"
+    elif workflow == GROUPS_WORKFLOW:
         if branch not in groups_branches:
             raise ValueError("Groups Internal TestFlight requires an approved Groups branch")
         mode = groups_branches[branch]
