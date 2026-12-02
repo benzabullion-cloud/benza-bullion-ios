@@ -44,6 +44,34 @@ begin
     select auth.uid(), metal, 'higher', 42 from unnest(array['gold','silver','platinum','copper']) as metal;
   if (select count(*) from public.price_alerts) <> 4 then raise exception 'Pro alerts missing'; end if;
 end $$;
+
+do $$
+declare holding_id uuid; sale jsonb;
+begin
+  select id into holding_id from public.benza_add_holding_atomic('silver','Pro round',2,1,40);
+  perform public.benza_update_holding_atomic(holding_id,'silver','Edited round',2,1,44);
+  sale := public.benza_sell_holding_atomic(holding_id,1,35);
+  if (sale->>'realized_gain')::numeric <> 13
+    or (select quantity from public.holdings where id=holding_id) <> 1 then
+    raise exception 'Sale did not update the holding and realized gain together';
+  end if;
+  perform public.benza_undo_sale_atomic((sale->>'sale_id')::uuid);
+  if (select quantity from public.holdings where id=holding_id) <> 2 then
+    raise exception 'Undo sale did not restore quantity';
+  end if;
+  insert into public.portfolio_snapshots(user_id,bucket_start,total_value)
+    values (auth.uid(),now(),70);
+  if (select max(total_value) from public.portfolio_snapshots) <> 70 then
+    raise exception 'Own snapshot missing';
+  end if;
+  perform public.benza_delete_holding_atomic(holding_id);
+  if exists (select from public.holdings where id=holding_id) then raise exception 'Own deletion failed'; end if;
+end $$;
+set local "request.jwt.claim.sub" = '78a77bf0-0efb-4d78-b61a-e979535e65a0';
+do $$
+begin
+  if exists (select from public.portfolio_snapshots) then raise exception 'Cross-account snapshot read'; end if;
+end $$;
 reset role;
 rollback;
-select 'Staging portfolio isolation and alert limits passed' as verification;
+select 'Staging holdings, sales, snapshots, ownership and alert limits passed' as verification;
