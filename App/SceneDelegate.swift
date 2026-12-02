@@ -1,4 +1,5 @@
 import UIKit
+import WebKit
 import MessageUI
 import AuthenticationServices
 import LocalAuthentication
@@ -1453,14 +1454,25 @@ private enum BenzaBackend {
 }
 
 final class BenzaBridgeViewController: CAPBridgeViewController {
+    override func webViewConfiguration(for instanceConfiguration: InstanceConfiguration) -> WKWebViewConfiguration {
+        let configuration = super.webViewConfiguration(for: instanceConfiguration)
+        if BenzaBackend.environment == "staging" {
+            // TestFlight shares the App Store bundle identifier. Keep its cookies and local data separate.
+            let stagingStore = UUID(uuid: (0x6d, 0x14, 0x82, 0x52, 0x4d, 0x68, 0x49, 0x41,
+                                           0x8f, 0x68, 0xe3, 0x13, 0x05, 0x7a, 0xdf, 0xb7))
+            configuration.websiteDataStore = WKWebsiteDataStore(forIdentifier: stagingStore)
+        }
+        return configuration
+    }
+
     override func capacitorDidLoad() {
         super.capacitorDidLoad()
         bridge?.registerPluginInstance(BenzaAppPlugin())
         bridge?.registerPluginInstance(BenzaReviewsPlugin())
         bridge?.registerPluginInstance(BenzaSocialAuthPlugin())
-        bridge?.registerPluginInstance(BenzaSavedLoginPlugin())
         bridge?.registerPluginInstance(BenzaExportPlugin())
         if BenzaBackend.environment == "production" {
+            bridge?.registerPluginInstance(BenzaSavedLoginPlugin())
             bridge?.registerPluginInstance(BenzaStoreKitPlugin())
             bridge?.registerPluginInstance(BenzaNotificationsPlugin())
         }

@@ -8,6 +8,7 @@ on:
       - 'App.xcodeproj/project.pbxproj'
       - 'scripts/configure-app-backend.py'
       - 'tests/backend-environment.py'
+      - 'tests/staging-restore.cjs'
       - 'supabase/staging/**'
       - 'App/public/community.js'
       - 'App/public/community.css'
@@ -27,6 +28,7 @@ on:
       - 'App.xcodeproj/project.pbxproj'
       - 'scripts/configure-app-backend.py'
       - 'tests/backend-environment.py'
+      - 'tests/staging-restore.cjs'
       - 'supabase/staging/**'
       - 'App/public/community.js'
       - 'App/public/community.css'
@@ -62,6 +64,8 @@ jobs:
           node --check tests/groups-database.cjs
       - name: Install isolated PostgreSQL test runtime
         run: npm install --no-save --ignore-scripts @electric-sql/pglite@0.5.8
+      - name: Restore an isolated synthetic portfolio backup
+        run: node tests/staging-restore.cjs
       - name: Verify existing Community
         run: node tests/community-database.cjs
       - name: Verify Groups schema and behavior
