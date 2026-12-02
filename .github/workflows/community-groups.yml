@@ -3,6 +3,7 @@ on:
   push:
     branches:
       - feature/community-groups
+      - release/community-groups-internal
     paths:
       - 'App/SceneDelegate.swift'
       - 'App.xcodeproj/project.pbxproj'

@@ -29,6 +29,12 @@ class BackendEnvironmentTests(unittest.TestCase):
         self.assertNotIn("benza-storekit-verifier.vercel.app", index)
         self.assertEqual(index.count(f'{config["STAGING"]}/functions/v1/benza-storekit-entitlement'), 2)
 
+    def test_integrated_internal_build_uses_production(self):
+        internal_release = {**groups, "CI_BRANCH": "release/community-groups-internal"}
+        self.assertEqual(self.bundle(internal_release), ("production", source))
+        with self.assertRaises(ValueError):
+            self.bundle({**internal_release, "CI_WORKFLOW": "App Store"})
+
     def test_archive_with_production_client_in_groups_fails(self):
         with tempfile.TemporaryDirectory() as temp:
             index = Path(temp) / "index.html"

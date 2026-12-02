@@ -13,17 +13,22 @@ STAGING_KEY_SHA256 = "9c98bcb4953e07ff50412de8da87f0340ee97a917ac9a1e6d4f16fb911
 
 
 def expected_mode(env):
-    internal = env.get("CI_WORKFLOW") == GROUPS_WORKFLOW
-    mode = env.get("BENZA_BACKEND_ENVIRONMENT", "staging" if internal else "production")
-    if mode not in {"production", "staging"}:
-        raise ValueError("Unknown Benza backend environment")
-    if env.get("CI_BRANCH") == "feature/community-groups" and not internal:
-        raise ValueError("Groups must use the internal TestFlight workflow")
-    if internal and env.get("CI_BRANCH") != "feature/community-groups":
-        raise ValueError("Groups staging is restricted to the Groups development branch")
-    if (mode == "staging") != internal:
-        raise ValueError("Staging requires the designated Groups workflow and explicit opt-in")
-
+    workflow = env.get("CI_WORKFLOW")
+    branch = env.get("CI_BRANCH")
+    groups_branches = {
+        "feature/community-groups": "staging",
+        "release/community-groups-internal": "production",
+    }
+    if workflow == GROUPS_WORKFLOW:
+        if branch not in groups_branches:
+            raise ValueError("Groups Internal TestFlight requires an approved Groups branch")
+        mode = groups_branches[branch]
+    elif branch in groups_branches:
+        raise ValueError("Groups branches require the internal TestFlight workflow")
+    else:
+        mode = "production"
+    if env.get("BENZA_BACKEND_ENVIRONMENT", mode) != mode:
+        raise ValueError("Backend override does not match the branch and workflow")
     return mode
 
 
