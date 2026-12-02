@@ -179,48 +179,30 @@ async function isAuthorizedWorker(req: Request) {
   return !error && data === true;
 }
 
-async function fetchMetalPrice(metal: string) {
-  const symbol = symbols[metal];
-
-  if (!symbol) {
-    throw new Error(`Unknown metal: ${metal}`);
-  }
-
-  const response = await fetch(
-    `https://api.gold-api.com/price/${symbol}`,
-    { cache: "no-store", signal: AbortSignal.timeout(8000) },
-  );
-
-  if (!response.ok) {
-    throw new Error(
-      `Price request failed for ${metal}: ${response.status}`,
-    );
-  }
-
+// Use the same normalized pricing endpoint as the released app and snapshot worker.
+async function fetchAllPrices(): Promise<Record<string, number>> {
+  const response = await fetch(`${SUPABASE_URL}/functions/v1/benza-market-prices`, {
+    cache: "no-store",
+    signal: AbortSignal.timeout(15000),
+    headers: { Accept: "application/json" },
+  });
+  if (!response.ok) throw new Error(`Market pricing endpoint HTTP ${response.status}`);
   const data = await response.json();
-  let value = Number(data.price);
-
-  if (!Number.isFinite(value) || value <= 0) {
-    throw new Error(`Invalid ${metal} price`);
+  if (data.success !== true || !["live", "cache"].includes(data.source) ||
+      (Array.isArray(data.stale_metals) && data.stale_metals.length)) {
+    throw new Error("Market pricing returned incomplete or stale quotes");
   }
-
-  // Gold API HG = USD / avoirdupois pound.
-  // Benza tracks copper by avoirdupois ounce.
-  if (metal === "copper") {
-    value /= 16;
-  }
-
-  return value;
-}
-
-async function fetchAllPrices() {
   const prices: Record<string, number> = {};
-
-  await Promise.all(Object.keys(symbols).map(async metal => {
-    try { prices[metal] = await fetchMetalPrice(metal); }
-    catch (error) { console.error(`Price error for ${metal}`, error); }
-  }));
-
+  for (const metal of Object.keys(symbols)) {
+    const value = Number(data.prices?.[metal]);
+    const timestamp = Date.parse(data.source_updated_at?.[metal]);
+    if (!Number.isFinite(value) || value <= 0 || !Number.isFinite(timestamp) ||
+        timestamp > Date.now() + 60000) {
+      throw new Error(`Missing or invalid ${metal} quote`);
+    }
+    // Market endpoint already converts copper to USD per avoirdupois ounce.
+    prices[metal] = value;
+  }
   return prices;
 }
 
