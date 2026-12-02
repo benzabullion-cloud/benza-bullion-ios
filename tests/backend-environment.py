@@ -14,6 +14,7 @@ class BackendEnvironmentTests(unittest.TestCase):
             index = Path(temp) / "index.html"
             index.write_text(source, encoding="utf-8")
             mode = config["configure"](index, env)
+            self.assertEqual(config["verify"](index, env), mode)
             self.assertEqual((index.parent / "benza-backend-environment.txt").read_text(), mode)
             return mode, index.read_text(encoding="utf-8")
 
@@ -27,6 +28,14 @@ class BackendEnvironmentTests(unittest.TestCase):
         self.assertIn(config["STAGING_KEY"], index)
         self.assertNotIn("benza-storekit-verifier.vercel.app", index)
         self.assertEqual(index.count(f'{config["STAGING"]}/functions/v1/benza-storekit-entitlement'), 2)
+
+    def test_archive_with_production_client_in_groups_fails(self):
+        with tempfile.TemporaryDirectory() as temp:
+            index = Path(temp) / "index.html"
+            index.write_text(source, encoding="utf-8")
+            (index.parent / "benza-backend-environment.txt").write_text("staging", encoding="utf-8")
+            with self.assertRaises(ValueError):
+                config["verify"](index, groups)
 
     def test_mixed_environment_fails_build(self):
         for env in (
