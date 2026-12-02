@@ -1168,7 +1168,7 @@ final class BenzaSocialAuthPlugin: CAPPlugin, CAPBridgedPlugin, ASWebAuthenticat
             guard self.enabled, self.session == nil,
                   let raw = call.getString("url"), let url = URL(string: raw),
                   let parts = URLComponents(url: url, resolvingAgainstBaseURL: false),
-                  parts.scheme == "https", parts.host == "wblibufurkquqgcavzim.supabase.co",
+                  parts.scheme == "https", let host = BenzaBackend.oauthHost, parts.host == host,
                   parts.port == nil, parts.user == nil, parts.password == nil,
                   parts.path == "/auth/v1/authorize", parts.fragment == nil,
                   let query = parts.queryItems,
@@ -1436,6 +1436,22 @@ final class BenzaAppPlugin: CAPPlugin, CAPBridgedPlugin, MFMailComposeViewContro
     }
 }
 
+private enum BenzaBackend {
+    static let environment: String? = {
+        guard let url = Bundle.main.url(forResource: "benza-backend-environment", withExtension: "txt", subdirectory: "public")
+        else { return nil }
+        return try? String(contentsOf: url, encoding: .utf8)
+    }()
+
+    static var oauthHost: String? {
+        switch environment {
+        case "production": return "wblibufurkquqgcavzim.supabase.co"
+        case "staging": return "ntyxwzjbirqlhopjhnni.supabase.co"
+        default: return nil
+        }
+    }
+}
+
 final class BenzaBridgeViewController: CAPBridgeViewController {
     override func capacitorDidLoad() {
         super.capacitorDidLoad()
@@ -1443,9 +1459,11 @@ final class BenzaBridgeViewController: CAPBridgeViewController {
         bridge?.registerPluginInstance(BenzaReviewsPlugin())
         bridge?.registerPluginInstance(BenzaSocialAuthPlugin())
         bridge?.registerPluginInstance(BenzaSavedLoginPlugin())
-        bridge?.registerPluginInstance(BenzaStoreKitPlugin())
         bridge?.registerPluginInstance(BenzaExportPlugin())
-        bridge?.registerPluginInstance(BenzaNotificationsPlugin())
+        if BenzaBackend.environment == "production" {
+            bridge?.registerPluginInstance(BenzaStoreKitPlugin())
+            bridge?.registerPluginInstance(BenzaNotificationsPlugin())
+        }
         bridge?.registerPluginInstance(BenzaSmartCameraPlugin())
     }
 }

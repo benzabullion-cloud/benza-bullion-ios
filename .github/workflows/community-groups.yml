@@ -4,6 +4,11 @@ on:
     branches:
       - feature/community-groups
     paths:
+      - 'App/SceneDelegate.swift'
+      - 'App.xcodeproj/project.pbxproj'
+      - 'scripts/configure-app-backend.py'
+      - 'tests/backend-environment.py'
+      - 'supabase/staging/**'
       - 'App/public/community.js'
       - 'App/public/community.css'
       - 'App/public/index.html'
@@ -18,6 +23,11 @@ on:
       - '.github/workflows/community-groups.yml'
   pull_request:
     paths:
+      - 'App/SceneDelegate.swift'
+      - 'App.xcodeproj/project.pbxproj'
+      - 'scripts/configure-app-backend.py'
+      - 'tests/backend-environment.py'
+      - 'supabase/staging/**'
       - 'App/public/community.js'
       - 'App/public/community.css'
       - 'App/public/index.html'
@@ -44,6 +54,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
+      - name: Verify TestFlight and App Store backend selection
+        run: python3 tests/backend-environment.py
       - name: Check JavaScript syntax
         run: |
           node --check App/public/community.js
