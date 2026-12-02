@@ -496,7 +496,7 @@ html.collectorChatActive body{background:var(--page)}
 html.collectorChatActive body:has(#newsScreen.show #groupsPanel:not([hidden]) .communityChatViewport)::before{
  content:"";position:fixed;inset:-100vh -100vw;background:var(--page);z-index:35;pointer-events:none;
 }
-#newsScreen.show:has(#groupsPanel:not([hidden]) .communityChatViewport){top:0!important;background:var(--page)!important;overscroll-behavior:none;overflow:hidden!important}
+#newsScreen.show:has(#groupsPanel:not([hidden]) .communityChatViewport){top:var(--collector-chat-top,0px)!important;background:var(--page)!important;overscroll-behavior:none;overflow:clip!important}
 #groupsBody .communityGroupComposer:has(.communityChatAttach){grid-template-columns:44px minmax(0,1fr) 44px}
 #groupsBody .communityGroupComposer:has(.communityChatAttach)>.communityChatAttach{
  grid-column:1!important;grid-row:2!important;place-self:center!important;
@@ -579,3 +579,8 @@ html.collectorChatActive body:has(#newsScreen.show #groupsPanel:not([hidden]) .c
 #communityPanel .communityDiscussion .communityPostHead:has(.communityAvatar[data-metal="palladium"]){--post-accent:#a2a8c5}
 #communityPanel .communityPostHead:has(.communityPostCategory[data-metal="copper"]),
 #communityPanel .communityDiscussion .communityPostHead:has(.communityAvatar[data-metal="copper"]){--post-accent:#bc784e}
+
+/* Keep native input focus from scrolling the outer page; only the message list scrolls. */
+html.collectorChatActive,html.collectorChatActive body{overflow:hidden!important;overscroll-behavior:none}
+#groupsBody:has(>.communityChatViewport),#groupsPanel:not([hidden]):has(.communityChatViewport),#newsScreen.show:has(#groupsPanel:not([hidden]) .communityChatViewport)>.newsBody{overflow:clip!important}
+#groupsBody .communityGroupComposer textarea{font-size:16px;scroll-margin:0}
