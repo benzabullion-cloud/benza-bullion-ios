@@ -81,7 +81,7 @@ def probe_database():
     if not dsn:
         print("Database worker checks skipped: read-only monitor credential is unset.")
         return []
-    from urllib.parse import urlparse
+    from urllib.parse import unquote, urlparse
     parsed = urlparse(dsn)
     if parsed.hostname != f"db.{PROJECT}.supabase.co" and not (
         (parsed.hostname or "").endswith(".pooler.supabase.com")
@@ -90,6 +90,7 @@ def probe_database():
         return ["database monitor credential is not scoped to production"]
     query = """
       begin read only;
+      set local statement_timeout = '8s';
       select coalesce((select status = 'healthy' and consecutive_failures = 0
           and last_success_at > now() - interval '5 minutes'
           from public.system_health where component = 'price_alert_worker'), false),
@@ -99,8 +100,12 @@ def probe_database():
     """
     result = subprocess.run(
         ["psql", "-XqAt", "-v", "ON_ERROR_STOP=1", "-c", query],
-        env={**os.environ, "PGDATABASE": dsn, "PGCONNECT_TIMEOUT": "8",
-             "PGSSLMODE": "require", "PGOPTIONS": "-c statement_timeout=8000"},
+        env={**{name: value for name, value in os.environ.items()
+                if name != "BENZA_MONITOR_DB_DSN" and not name.startswith("PG")},
+             "PGHOST": parsed.hostname, "PGPORT": str(parsed.port or 5432),
+             "PGUSER": unquote(parsed.username or ""), "PGPASSWORD": unquote(parsed.password or ""),
+             "PGDATABASE": unquote(parsed.path.lstrip("/")), "PGCONNECT_TIMEOUT": "8",
+             "PGSSLMODE": "require"},
         capture_output=True, text=True, timeout=20,
     )
     if result.returncode != 0 or result.stdout.strip() not in {"t|t", "t|f", "f|t", "f|f"}:
