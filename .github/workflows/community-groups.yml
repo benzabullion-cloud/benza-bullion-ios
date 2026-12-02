@@ -11,6 +11,7 @@ on:
       - 'supabase/tests/group_*.sql'
       - 'supabase/functions/benza-price-alerts/**'
       - 'tests/groups-database.cjs'
+      - 'tests/notification-pricing.cjs'
       - 'tests/group-invite-migration.sql'
       - 'supabase/functions/benza-delete-account/**'
       - 'tests/community-database.cjs'
@@ -24,6 +25,7 @@ on:
       - 'supabase/tests/group_*.sql'
       - 'supabase/functions/benza-price-alerts/**'
       - 'tests/groups-database.cjs'
+      - 'tests/notification-pricing.cjs'
       - 'tests/group-invite-migration.sql'
       - 'supabase/functions/benza-delete-account/**'
       - 'tests/community-database.cjs'
@@ -53,6 +55,9 @@ jobs:
       - name: Verify Groups schema and behavior
         if: ${{ !cancelled() }}
         run: node tests/groups-database.cjs
+      - name: Verify notification quote handling
+        if: ${{ !cancelled() }}
+        run: node tests/notification-pricing.cjs
       - name: Typecheck notification worker
         if: ${{ !cancelled() }}
         run: npx --yes deno@2.5.6 check supabase/functions/benza-price-alerts/index.ts
