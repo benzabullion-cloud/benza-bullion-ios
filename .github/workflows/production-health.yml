@@ -6,11 +6,11 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: production-health-${{ github.ref }}
+  group: production-health
   cancel-in-progress: true
 jobs:
   monitor:
-    if: github.ref == 'refs/heads/main' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/ops/http-production-health')
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
