@@ -4,9 +4,8 @@ from datetime import datetime, timedelta, timezone
 import json
 import math
 import os
-import subprocess
 import sys
-from urllib.request import Request, urlopen
+from urllib.request import HTTPRedirectHandler, Request, build_opener, urlopen
 from zoneinfo import ZoneInfo
 
 PROJECT = "wblibufurkquqgcavzim"
@@ -76,47 +75,33 @@ def probe_relay(symbol, now, check_age):
     return quote_errors(data.get("price"), data.get("updatedAt") or data.get("timestamp"), now, check_age)
 
 
-def probe_database():
-    dsn = os.environ.get("BENZA_MONITOR_DB_DSN")
-    if not dsn:
-        print("Database worker checks skipped: read-only monitor credential is unset.")
-        return []
-    from urllib.parse import unquote, urlparse
-    parsed = urlparse(dsn)
-    if parsed.hostname != f"db.{PROJECT}.supabase.co" and not (
-        (parsed.hostname or "").endswith(".pooler.supabase.com")
-        and (parsed.username or "").endswith(f".{PROJECT}")
-    ):
-        return ["database monitor credential is not scoped to production"]
-    query = """
-      begin read only;
-      set local statement_timeout = '8s';
-      select coalesce((select status = 'healthy' and consecutive_failures = 0
-          and last_success_at > now() - interval '5 minutes'
-          from public.system_health where component = 'price_alert_worker'), false),
-        coalesce((select max(captured_at) > now() - interval '35 minutes'
-          from public.portfolio_snapshots), false);
-      rollback;
-    """
-    result = subprocess.run(
-        ["psql", "-XqAt", "-v", "ON_ERROR_STOP=1", "-c", query],
-        env={**{name: value for name, value in os.environ.items()
-                if name != "BENZA_MONITOR_DB_DSN" and not name.startswith("PG")},
-             "PGHOST": parsed.hostname, "PGPORT": str(parsed.port or 5432),
-             "PGUSER": unquote(parsed.username or ""), "PGPASSWORD": unquote(parsed.password or ""),
-             "PGDATABASE": unquote(parsed.path.lstrip("/")), "PGCONNECT_TIMEOUT": "8",
-             "PGSSLMODE": "require"},
-        capture_output=True, text=True, timeout=20,
+class NoHealthRedirect(HTTPRedirectHandler):
+    def redirect_request(self, *args, **kwargs):
+        raise ValueError("Health endpoint redirect refused")
+
+
+def probe_worker_health():
+    token = os.environ.get("BENZA_MONITOR_HTTP_TOKEN")
+    if not token:
+        return ["HTTP monitor credential is unset"]
+    request = Request(
+        f"{API}/functions/v1/benza-monitor-health",
+        headers={"Accept": "application/json", "X-Benza-Monitor-Token": token},
     )
-    if result.returncode != 0 or result.stdout.strip() not in {"t|t", "t|f", "f|t", "f|f"}:
-        return ["database probe could not read worker status"]
-    alerts, snapshots = result.stdout.strip().split("|")
-    errors = []
-    if alerts == "f":
-        errors.append("price-alert worker unhealthy or no success in five minutes")
-    if snapshots == "f":
-        errors.append("no portfolio snapshot captured in 35 minutes")
-    return errors
+    try:
+        with build_opener(NoHealthRedirect()).open(request, timeout=12) as response:
+            payload = json.loads(response.read(1025))
+    except (OSError, ValueError):
+        return ["worker health endpoint could not be verified"]
+    messages = {
+        "notification_worker_healthy": "price-alert worker unhealthy or no success in five minutes",
+        "portfolio_snapshots_recent": "no portfolio snapshot captured in 35 minutes",
+    }
+    if not isinstance(payload, dict) or payload.keys() != messages.keys() or any(
+        type(value) is not bool for value in payload.values()
+    ):
+        return ["worker health endpoint returned invalid signals"]
+    return [message for key, message in messages.items() if not payload[key]]
 
 
 def main():
@@ -126,7 +111,7 @@ def main():
         checks = {"primary": executor.submit(probe_primary, now, check_age)}
         checks.update({f"relay {metal}": executor.submit(probe_relay, symbol, now, check_age)
                        for metal, symbol in METALS.items()})
-        checks["database"] = executor.submit(probe_database)
+        checks["workers"] = executor.submit(probe_worker_health)
         failed = False
         for name, future in checks.items():
             try:
@@ -138,6 +123,7 @@ def main():
             failed |= bool(errors)
     if not failed:
         print(f"Primary and all five relay prices valid (provider freshness {'checked' if check_age else 'paused'}).")
+        print("HTTP worker checks passed: notification worker and portfolio snapshots.")
     return int(failed)
 
 

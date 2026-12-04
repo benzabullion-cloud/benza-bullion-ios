@@ -1,6 +1,7 @@
 from datetime import datetime, timezone
 import runpy
 import unittest
+from unittest.mock import MagicMock, patch
 
 probe = runpy.run_path("scripts/check-production-health.py")
 
@@ -29,6 +30,31 @@ class HealthProbeTests(unittest.TestCase):
         self.assertTrue(errors(0, fresh, now, False))
         self.assertTrue(errors(12, "2026-12-02T12:02:00Z", now, False))
         self.assertTrue(errors(12, None, now, False))
+
+
+class WorkerHealthTests(unittest.TestCase):
+    def test_http_health_flags_are_required(self):
+        env = {"BENZA_MONITOR_HTTP_TOKEN": "fictional"}
+        probe_worker_health = probe["probe_worker_health"]
+        with patch.dict("os.environ", {}, clear=True):
+            self.assertTrue(probe_worker_health())
+        opener = MagicMock()
+        response = opener.open.return_value.__enter__.return_value
+        with patch.dict("os.environ", env), patch.dict(
+            probe_worker_health.__globals__, {"build_opener": lambda *_: opener}
+        ):
+            response.read.return_value = b'{"notification_worker_healthy": true, "portfolio_snapshots_recent": true}'
+            self.assertEqual(probe_worker_health(), [])
+            response.read.return_value = b'{"notification_worker_healthy": false, "portfolio_snapshots_recent": true}'
+            self.assertIn("price-alert worker unhealthy", probe_worker_health()[0])
+            response.read.return_value = b'{"notification_worker_healthy": "true", "portfolio_snapshots_recent": true}'
+            self.assertEqual(probe_worker_health(), ["worker health endpoint returned invalid signals"])
+            opener.open.side_effect = OSError("fictional network error")
+            self.assertEqual(probe_worker_health(), ["worker health endpoint could not be verified"])
+
+    def test_health_credential_is_not_forwarded_on_redirect(self):
+        with self.assertRaises(ValueError):
+            probe["NoHealthRedirect"]().redirect_request()
 
 
 if __name__ == "__main__":

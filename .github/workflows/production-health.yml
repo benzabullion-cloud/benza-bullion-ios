@@ -19,5 +19,5 @@ jobs:
           persist-credentials: false
       - name: Check production services
         env:
-          BENZA_MONITOR_DB_DSN: ${{ secrets.BENZA_MONITOR_DB_DSN }}
+          BENZA_MONITOR_HTTP_TOKEN: ${{ secrets.BENZA_MONITOR_HTTP_TOKEN }}
         run: python3 scripts/check-production-health.py
