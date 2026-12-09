@@ -8926,7 +8926,7 @@ async function resendSignupVerification(){
   if(status)status.textContent='Requesting verification email…';
   try{
     initSupabase();
-    const {error}=await supabaseClient.auth.resend({type:'signup',email});
+    const {error}=await supabaseClient.auth.resend({type:'signup',email,options:{emailRedirectTo:'https://benzabullion.com/verify-email.html'}});
     if(error)throw error;
     if(active()&&status)status.textContent='If this address needs verification, an email has been requested. Check spam or junk and use the newest email. Then return here to log in.';
   }catch(err){
@@ -9134,7 +9134,7 @@ async function handleAuth({savedLogin=false}={}){
     status.textContent=mode==='login'?'Signing in…':'Creating account…';
     const result=mode==='login'
       ? await supabaseClient.auth.signInWithPassword({email,password})
-      : await supabaseClient.auth.signUp({email,password,options:{data:{name:'Bullion Builder'}}});
+      : await supabaseClient.auth.signUp({email,password,options:{data:{name:'Bullion Builder'},emailRedirectTo:'https://benzabullion.com/verify-email.html'}});
 
     if(result.error)throw result.error;
     if(generation!==authRequestGeneration){
