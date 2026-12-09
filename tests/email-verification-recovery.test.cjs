@@ -23,3 +23,6 @@ test('missing verification session is rejected',async()=>{const {c,calls}=setup(
 
 test('six and ten digit codes remain compatible with server-configured lengths',async()=>{for(const token of ['123456','1234567890']){const {c,node,calls}=setup();node('authVerificationCode').value=token;await c.verifySignupCode();assert.equal(calls.find(x=>x[0]==='verify')[1].token,token)}});
 test('eight digit code is transmitted intact including leading zeros',async()=>{const {c,node,calls}=setup();node('authVerificationCode').value='00123456';await c.verifySignupCode();assert.equal(calls.find(x=>x[0]==='verify')[1].token,'00123456')});
+
+test('resend gives explicit iCloud Junk and verification-code recovery guidance',async()=>{const {c,node}=setup();await c.resendSignupVerification();const message=node('authStatus').textContent;assert.match(message,/iCloud Junk/);assert.match(message,/Search for Benza Bullion/);assert.match(message,/newest email/);assert.match(message,/verification code/)});
+test('signup and unverified login explain junk folders and code fallback',()=>{assert.match(html,/Check your Inbox and Junk or Spam folders for Benza Bullion/);assert.match(html,/Your email is not verified yet. Search your Inbox and Junk or Spam folders/);assert.match(html,/check your email address and select Resend verification email/)});
