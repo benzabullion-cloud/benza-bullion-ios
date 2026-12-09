@@ -5804,7 +5804,7 @@ html:not([data-theme="dark"]) .benzaGuestLockCreate{color:#FFFDF8}
       <h2 class="authVerificationHeading">Verify your email</h2>
       <p class="authVerificationHint">Enter your email address above. Check your inbox or spam folder for your newest verification email. If it includes a code, enter it here.</p>
       <label class="authLabel" for="authVerificationCode">Email verification code</label>
-      <input id="authVerificationCode" class="authInput" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="000000">
+      <input id="authVerificationCode" class="authInput" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="10" placeholder="Enter full code">
       <button class="authButton" id="authVerificationCodeButton" type="button" onclick="verifySignupCode()">Verify email</button>
       <button class="authRecoveryButton" id="authVerificationResend" type="button" onclick="resendSignupVerification()">Resend verification email</button>
     </details>
@@ -8946,8 +8946,8 @@ async function verifySignupCode(){
   const field=document.getElementById('authVerificationCode');
   const token=(field?.value||'').trim();
   const status=document.getElementById('authStatus');
-  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||!/^\d{6}$/.test(token)){
-    setAuthError('Enter your email address and the six-digit code from your newest verification email.');return;
+  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||!/^\d{6,10}$/.test(token)){
+    setAuthError('Enter your email address and the full verification code from your newest verification email.');return;
   }
   if(Date.now()<(verifySignupCode.nextAt||0)){setAuthError('Please wait a moment before trying again.');return;}
   verifySignupCode.nextAt=Date.now()+3000;
