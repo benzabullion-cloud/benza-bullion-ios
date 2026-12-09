@@ -5,14 +5,14 @@
 body{margin:0;background:var(--bg);color:var(--text);font:16px Arial,Helvetica,sans-serif;min-height:100vh;display:grid;place-items:center;padding:24px;box-sizing:border-box}
 main{width:100%;max-width:430px;box-sizing:border-box;padding:28px 22px;background:var(--surface);border:1px solid var(--border);border-radius:24px;text-align:center}
 .brand{font-weight:800;font-size:28px;letter-spacing:-1px;color:var(--text)}.brand span{color:#c88719}.tagline{font-size:11px;letter-spacing:3px;color:var(--muted);margin:8px 0 24px}h1{font-size:24px}p{line-height:1.6;color:var(--muted)}a{display:block;padding:15px;margin:18px 0 0;border-radius:13px;background:#c88719;color:#111;text-decoration:none;font-weight:700}a.secondary{background:none;color:var(--text);border:1px solid var(--border)}
-</style></head><body><main><div class="brand">benza <span>bullion</span></div><div class="tagline">HOLD · TRACK · GROW</div><h1 id="title">Check your email verification</h1><p id="message" role="status" aria-live="polite">Return to Benza Bullion and sign in to check whether your email has been verified.</p><button id="confirm" hidden type="button" style="width:100%;padding:15px;border:0;border-radius:13px;background:#c88719;color:#111;font:700 16px Arial;cursor:pointer">Confirm my email</button><a href="./index.html">Return to Benza Bullion</a><a class="secondary" href="./support.html">Contact Support</a></main><script>
+</style></head><body><main><div class="brand">benza <span>bullion</span></div><div class="tagline">HOLD · TRACK · GROW</div><h1 id="title">Check your email verification</h1><p id="message" role="status" aria-live="polite">Return to Benza Bullion and sign in to check whether your email has been verified. If you still need to verify, enter the code from your newest email or request a new email.</p><button id="confirm" hidden type="button" style="width:100%;padding:15px;border:0;border-radius:13px;background:#c88719;color:#111;font:700 16px Arial;cursor:pointer">Confirm my email</button><a href="./index.html">Return to Benza Bullion</a><a class="secondary" href="./support.html">Contact Support</a></main><script>
 (async()=>{
 const u=new URL(location.href),h=new URLSearchParams(u.hash.slice(1)),token=h.get('access_token'),type=h.get('type'),error=h.has('error')||h.has('error_code')||u.searchParams.has('error')||u.searchParams.has('error_code');
 history.replaceState(null,'',location.pathname);
 const show=(t,m)=>{document.getElementById('title').textContent=t;document.getElementById('message').textContent=m;};
 if(error){show('Verification link could not be completed','Open Benza Bullion and request a new verification email. Use only the newest email or contact Support.');return;}
 const hash=h.get('token_hash');
-if(hash&&/^[a-fA-F0-9]{64}$/.test(hash)&&type==='signup'){
+if(hash&&/^(?:[a-fA-F0-9]{56}|[a-fA-F0-9]{64})$/.test(hash)&&type==='signup'){
  const button=document.getElementById('confirm');
  show('Confirm your email','Press the button below to complete your account verification. Opening this page alone does not verify your account.');
  button.hidden=false;
@@ -30,7 +30,7 @@ if(hash&&/^[a-fA-F0-9]{64}$/.test(hash)&&type==='signup'){
  });
  return;
 }
-if(!token||type!=='signup')return;
+if(!token||type!=='signup'){if(hash||type==='signup')show('Verification link could not be completed','Return to Benza Bullion and enter the verification code from your newest email, or request a new verification email.');return;}
 show('Checking your email verification','Please keep this page open while we check your account.');
 try{
 const res=await fetch('https://wblibufurkquqgcavzim.supabase.co/auth/v1/user',{headers:{apikey:'sb_publishable_hffs8V89TNA34-kGlIR4gg_pfjEySHv',Authorization:'Bearer '+token},credentials:'omit',redirect:'error',cache:'no-store'});
