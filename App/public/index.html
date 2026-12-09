@@ -8928,7 +8928,7 @@ async function resendSignupVerification(){
     initSupabase();
     const {error}=await supabaseClient.auth.resend({type:'signup',email,options:{emailRedirectTo:'https://benzabullion.com/verify-email.html'}});
     if(error)throw error;
-    if(active()&&status)status.textContent='If this address needs verification, an email has been requested. Check spam or junk and use the newest email. Then return here to log in.';
+    if(active()&&status)status.textContent='If this address needs verification, an email has been requested. Check your Inbox and Junk or Spam folders (including iCloud Junk). Search for Benza Bullion. Use the newest email link or enter its verification code here.';
   }catch(err){
     if(active()){
       if(status)status.textContent='';
@@ -9143,7 +9143,7 @@ async function handleAuth({savedLogin=false}={}){
     }
 
     if(mode==='signup'&&!result.data.session){
-      status.textContent='Check your email to verify your account, including spam or junk. If needed, use Resend verification email. After verifying, return here to log in.';
+      status.textContent='Check your Inbox and Junk or Spam folders for Benza Bullion. Open the newest verification link or enter its code below. If nothing arrives, check your email address and use Resend verification email.';
       const panel=document.getElementById('authVerificationCodePanel');if(panel)panel.open=true;
       return;
     }
@@ -9169,7 +9169,7 @@ async function handleAuth({savedLogin=false}={}){
     if(err?.code==='email_not_confirmed'||/^email not confirmed\.?$/i.test(err?.message||'')){
       const field=document.getElementById('authEmail');if(field&&savedLogin)field.value=email;
       const panel=document.getElementById('authVerificationCodePanel');if(panel)panel.open=true;
-      setAuthError('Your email is not verified yet. Check your inbox or spam folder, or select Resend verification email. Open the newest verification email, then log in again. Contact Support if you still need help.');
+      setAuthError('Your email is not verified yet. Search your Inbox and Junk or Spam folders for Benza Bullion. Use the newest verification link or enter its code below. If nothing arrives, check your email address and select Resend verification email. Contact Support if you still need help.');
     }else setAuthError(err.message||'Authentication failed.');
   }
   }finally{handleAuth.pending=false;}
