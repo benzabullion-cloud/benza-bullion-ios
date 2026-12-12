@@ -608,7 +608,8 @@ async function getBullionProfile(authorId, blockedIds) {
     const settings = communityButton('', () => openCommunityProfileSettings(authorId, profile.data), 'communityReaction communitySettingsCog');
     settings.setAttribute('aria-label', 'Community settings');
     settings.setAttribute('aria-haspopup', 'dialog');
-    settings.append(document.querySelector('.settingsIconButton svg').cloneNode(true));
+    const settingsIcon = document.querySelector('#homeSettingsButton svg');
+    if (settingsIcon) settings.append(settingsIcon.cloneNode(true));
     const bell = communityReactionButton('M18 8a6 6 0 0 0-12 0c0 7-3 8-3 9h18c0-1-3-2-3-9ZM10 20a2 2 0 0 0 4 0', '', () => openCommunityList('Activity'));
     bell.classList.add('communityBell');
     bell.dataset.activityOwner = authorId;

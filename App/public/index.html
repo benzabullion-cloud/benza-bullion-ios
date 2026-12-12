@@ -5791,16 +5791,50 @@ html:not([data-theme="dark"]) .benzaGuestLockCreate{color:#FFFDF8}
 .benzaGuestLockSignIn{border:1px solid var(--border);background:var(--surface2);color:var(--text)}
 .benzaGuestLockLater{border:0;background:transparent;color:var(--muted);min-height:38px!important}
 </style>
-<style>
-.dashboardHeaderActions{display:flex;align-items:center;gap:4px;margin-left:auto}
+<style id="benza-header-and-holding-layout">
+.dashboardHeaderActions{display:flex;align-items:center;gap:6px;margin-left:auto}
 .dashboardHeaderActions .settingsIconButton{min-height:44px;min-width:44px!important}
 #settingsSectionTabs[hidden],#yahooSignIn[hidden]{display:none}
-#holdingWeightUnit{margin-top:5px}
+#addScreen .holdingMeasurementRow{
+  grid-template-columns:minmax(0,1fr) minmax(0,1.45fr) minmax(0,1.1fr);
+  align-items:start;
+  gap:8px;
+}
+#addScreen .holdingMeasurementRow label{min-height:0;flex:none;white-space:nowrap}
+#addScreen .holdingMeasurementRow input,
+#addScreen .holdingMeasurementRow select{margin:0;height:48px;padding-inline:9px}
+@media(max-width:899px){
+  .header.dashboardHeader{
+    display:grid;
+    grid-template-columns:minmax(0,1fr) auto;
+    grid-template-areas:"brand actions" "account account";
+    column-gap:12px;
+    row-gap:9px;
+  }
+  .dashboardHeader > div:first-child{grid-area:brand;min-width:0}
+  .dashboardHeaderActions{grid-area:actions}
+  .dashboardHeader .dashboardBrand{font-size:clamp(20px,5.8vw,25px)!important}
+  .dashboardHeader .accountWelcomeCluster{
+    grid-area:account;display:flex;align-items:center;gap:8px;min-width:0;
+  }
+  .dashboardHeader .accountWelcomeCluster:not(:has(.show)){display:none}
+  .accountWelcomeCluster .welcomeBack,
+  .accountWelcomeCluster .founderHomeBadge{position:static!important;transform:none!important;margin:0!important}
+  .accountWelcomeCluster .welcomeBack{
+    order:-1;min-width:0;max-width:none!important;text-align:left!important;
+    font-size:11px!important;line-height:1.25!important;
+  }
+  .accountWelcomeCluster .founderHomeBadge{flex:0 0 auto}
+}
 @media(min-width:900px){
   .dashboardHeaderActions{position:absolute;right:24px;top:18px}
   .dashboardHeaderActions .settingsIconButton{position:static!important}
+  .dashboardHeader .accountWelcomeCluster{right:132px;min-width:0;width:min(280px,calc(50vw - 310px))}
 }
-@media(min-width:1400px){.dashboardHeaderActions{right:28px}}
+@media(min-width:1400px){
+  .dashboardHeaderActions{right:28px}
+  .dashboardHeader .accountWelcomeCluster{right:136px}
+}
 </style>
 <link rel="stylesheet" href="./community.css">
 </head>
@@ -5867,7 +5901,7 @@ html:not([data-theme="dark"]) .benzaGuestLockCreate{color:#FFFDF8}
     </div>
     <div class="dashboardHeaderActions">
     <button class="signOutButton settingsIconButton" type="button" onclick="openSettings('notifications')" aria-label="Notifications" title="Notifications"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg></button>
-    <button class="signOutButton settingsIconButton" onclick="openSettings()" aria-label="Settings" title="Settings"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.88l.06.06-2.83 2.83-.06-.06A1.7 1.7 0 0 0 15 19.4a1.7 1.7 0 0 0-1 .6 1.7 1.7 0 0 0-.4 1.1V21h-4v-.09A1.7 1.7 0 0 0 8.6 19.4a1.7 1.7 0 0 0-1.88.34l-.06.06-2.83-2.83.06-.06A1.7 1.7 0 0 0 4.6 15a1.7 1.7 0 0 0-.6-1 1.7 1.7 0 0 0-1.1-.4H3v-4h.09A1.7 1.7 0 0 0 4.6 8.6a1.7 1.7 0 0 0-.34-1.88l-.06-.06 2.83-2.83.06.06A1.7 1.7 0 0 0 9 4.6a1.7 1.7 0 0 0 1-.6 1.7 1.7 0 0 0 .4-1.1V3h4v.09A1.7 1.7 0 0 0 15.4 4.6a1.7 1.7 0 0 0 1.88-.34l.06-.06 2.83 2.83-.06.06A1.7 1.7 0 0 0 19.4 9c.14.37.36.7.66.96.3.26.68.4 1.08.4H21v4h-.09A1.7 1.7 0 0 0 19.4 15z"/></svg></button>
+    <button id="homeSettingsButton" class="signOutButton settingsIconButton" onclick="openSettings()" aria-label="Settings" title="Settings"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.88l.06.06-2.83 2.83-.06-.06A1.7 1.7 0 0 0 15 19.4a1.7 1.7 0 0 0-1 .6 1.7 1.7 0 0 0-.4 1.1V21h-4v-.09A1.7 1.7 0 0 0 8.6 19.4a1.7 1.7 0 0 0-1.88.34l-.06.06-2.83-2.83.06-.06A1.7 1.7 0 0 0 4.6 15a1.7 1.7 0 0 0-.6-1 1.7 1.7 0 0 0-1.1-.4H3v-4h.09A1.7 1.7 0 0 0 4.6 8.6a1.7 1.7 0 0 0-.34-1.88l-.06-.06 2.83-2.83.06.06A1.7 1.7 0 0 0 9 4.6a1.7 1.7 0 0 0 1-.6 1.7 1.7 0 0 0 .4-1.1V3h4v.09A1.7 1.7 0 0 0 15.4 4.6a1.7 1.7 0 0 0 1.88-.34l.06-.06 2.83 2.83-.06.06A1.7 1.7 0 0 0 19.4 9c.14.37.36.7.66.96.3.26.68.4 1.08.4H21v4h-.09A1.7 1.7 0 0 0 19.4 15z"/></svg></button>
     </div>
   </div>
 <div class="marketDeck">
@@ -6764,12 +6798,24 @@ html:not([data-theme="dark"]) .benzaGuestLockCreate{color:#FFFDF8}
         <option>U.S. $2.50 Liberty Head Quarter Eagle</option>
       </select>
 
-      <div class="row">
-        <div><label for="qty">Quantity (pieces)</label><input id="qty" type="number" min="0" step=".01" value="1" aria-describedby="holdingQuantityHint"></div>
-        <div><label id="holdingWeightLabel" for="weight">Weight per piece (troy oz)</label><input id="weight" type="number" min="0" step="any" inputmode="decimal" value="1" aria-describedby="holdingQuantityHint"><select id="holdingWeightUnit" aria-label="Weight unit" onchange="changeHoldingWeightUnit(this.value)"><option value="oz">Troy oz</option><option value="g">Grams (g)</option></select></div>
+      <div class="row holdingMeasurementRow">
+        <div>
+          <label for="qty">Quantity</label>
+          <input id="qty" type="number" min="0" step=".01" value="1" aria-describedby="holdingQuantityHint">
+        </div>
+        <div>
+          <label id="holdingWeightLabel" for="weight">Weight each</label>
+          <input id="weight" type="number" min="0" step="any" inputmode="decimal" value="1" aria-describedby="holdingQuantityHint">
+        </div>
+        <div>
+          <label for="holdingWeightUnit">Unit</label>
+          <select id="holdingWeightUnit" onchange="changeHoldingWeightUnit(this.value)">
+            <option value="oz">Troy oz</option>
+            <option value="g">Grams</option>
+          </select>
+        </div>
       </div>
-
-      <p id="holdingQuantityHint" class="holdingDetailHint" aria-live="polite">Quantity counts coins or bars, not ounces. Example: 5 one-ounce coins = 5 pieces × 1 oz each.</p>
+      <p id="holdingQuantityHint" class="holdingDetailHint" aria-live="polite">Enter the number of pieces and the metal weight of one piece.</p>
       <div class="holdingSectionTitle">Purchase</div>
       <label for="purchaseCostMode">Purchase price entry</label>
       <select id="purchaseCostMode" onchange="changePurchaseCostMode()"><option value="each">Price per piece</option><option value="total">Total cost for this holding</option></select>
@@ -8548,7 +8594,7 @@ function selectMetal(m, preserveValues=false){
   holdingWeightUnit='oz';
   const unitSelect=document.getElementById('holdingWeightUnit');
   unitSelect.value='oz';
-  unitSelect.options[0].text=m==='copper'?'Standard oz':'Troy oz';
+  unitSelect.options[0].text=m==='copper'?'Oz':'Troy oz';
   METALS.forEach(x=>{
     const b=document.getElementById(x+'Btn');
     if(b)b.classList.toggle('selected',x===m);
@@ -8640,8 +8686,8 @@ function changeHoldingWeightUnit(unit){
 function update(){
   syncPurchaseDateDisplay();
   const unit=holdingWeightUnit==='g'?'g':metal==='copper'?'avoirdupois oz':'troy oz';
-  document.getElementById('holdingWeightLabel').textContent='Weight per piece ('+unit+')';
-  document.getElementById('holdingQuantityHint').textContent='Quantity counts coins or bars, not ounces. Example: 5 one-ounce coins = 5 pieces × 1 oz each. Total entered: '+((Number(qty.value)||0)*(Number(weight.value)||0)).toLocaleString(undefined,{maximumFractionDigits:4})+' '+unit+'.';
+  const totalWeight=(Number(qty.value)||0)*(Number(weight.value)||0);
+  document.getElementById('holdingQuantityHint').textContent='Total metal weight: '+totalWeight.toLocaleString(undefined,{maximumFractionDigits:4})+' '+unit+'.';
   const mode=document.getElementById('purchaseCostMode').value;
   previousPurchaseCostMode=mode;
   const q=Number(qty.value)||0, w=holdingWeightInOunces(weight.value,holdingWeightUnit,metal)||0;
