@@ -5793,16 +5793,22 @@ html:not([data-theme="dark"]) .benzaGuestLockCreate{color:#FFFDF8}
 </style>
 <style id="benza-header-and-holding-layout">
 .dashboardHeaderActions{display:flex;align-items:center;gap:6px;margin-left:auto}
-.dashboardHeaderActions .settingsIconButton{min-height:44px;min-width:44px!important}
+.dashboardHeaderActions .settingsIconButton{
+  width:44px!important;min-width:44px!important;height:44px!important;min-height:44px;
+  flex:0 0 44px!important;position:static!important;
+  background:transparent!important;border:0!important;box-shadow:none!important;
+  color:var(--text);
+}
 #settingsSectionTabs[hidden],#yahooSignIn[hidden]{display:none}
 #addScreen .holdingMeasurementRow{
-  grid-template-columns:minmax(0,1fr) minmax(0,1.45fr) minmax(0,1.1fr);
+  grid-template-columns:repeat(3,minmax(0,1fr));
   align-items:start;
   gap:8px;
 }
+#addScreen .holdingMeasurementRow > div{min-width:0}
 #addScreen .holdingMeasurementRow label{min-height:0;flex:none;white-space:nowrap}
 #addScreen .holdingMeasurementRow input,
-#addScreen .holdingMeasurementRow select{margin:0;height:48px;padding-inline:9px}
+#addScreen .holdingMeasurementRow select{box-sizing:border-box;width:100%;min-width:0;margin:0;height:48px;padding-inline:9px}
 @media(max-width:899px){
   .header.dashboardHeader{
     display:grid;
@@ -5814,26 +5820,27 @@ html:not([data-theme="dark"]) .benzaGuestLockCreate{color:#FFFDF8}
   .dashboardHeader > div:first-child{grid-area:brand;min-width:0}
   .dashboardHeaderActions{grid-area:actions}
   .dashboardHeader .dashboardBrand{font-size:clamp(20px,5.8vw,25px)!important}
-  .dashboardHeader .accountWelcomeCluster{
-    grid-area:account;display:flex;align-items:center;gap:8px;min-width:0;
-  }
-  .dashboardHeader .accountWelcomeCluster:not(:has(.show)){display:none}
-  .accountWelcomeCluster .welcomeBack,
-  .accountWelcomeCluster .founderHomeBadge{position:static!important;transform:none!important;margin:0!important}
-  .accountWelcomeCluster .welcomeBack{
-    order:-1;min-width:0;max-width:none!important;text-align:left!important;
-    font-size:11px!important;line-height:1.25!important;
-  }
-  .accountWelcomeCluster .founderHomeBadge{flex:0 0 auto}
+  .dashboardHeader .accountWelcomeCluster{grid-area:account}
 }
+.dashboardHeader .accountWelcomeCluster{
+  display:flex;position:static;width:auto;min-width:0;min-height:0;
+  flex-direction:row;justify-content:flex-start;align-items:center;gap:8px;
+}
+.dashboardHeader .accountWelcomeCluster:not(:has(.show)){display:none}
+.dashboardHeader .accountWelcomeCluster .welcomeBack,
+.dashboardHeader .accountWelcomeCluster .founderHomeBadge{
+  position:relative!important;inset:auto!important;
+  transform:none!important;margin:0!important;
+}
+.dashboardHeader .accountWelcomeCluster .welcomeBack{
+  order:-1;min-width:0;max-width:none!important;text-align:left!important;
+  font-size:11px!important;line-height:1.25!important;
+}
+.dashboardHeader .accountWelcomeCluster .founderHomeBadge{margin-left:auto!important;flex:0 0 auto}
 @media(min-width:900px){
-  .dashboardHeaderActions{position:absolute;right:24px;top:18px}
-  .dashboardHeaderActions .settingsIconButton{position:static!important}
-  .dashboardHeader .accountWelcomeCluster{right:132px;min-width:0;width:min(280px,calc(50vw - 310px))}
-}
-@media(min-width:1400px){
-  .dashboardHeaderActions{right:28px}
-  .dashboardHeader .accountWelcomeCluster{right:136px}
+  .header.dashboardHeader{grid-template-rows:auto auto!important;row-gap:9px}
+  .dashboardHeaderActions{grid-column:3;grid-row:1}
+  .dashboardHeader .accountWelcomeCluster{grid-column:1 / -1;grid-row:2}
 }
 </style>
 <link rel="stylesheet" href="./community.css">
