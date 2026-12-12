@@ -6600,19 +6600,13 @@ html:not([data-theme="dark"]) .benzaGuestLockCreate{color:#FFFDF8}
 
   <div id="settingsSectionTabs" class="settingsSectionTabs">
     <button id="settingsMainTab" class="active" onclick="setSettingsTab('settings')">Settings</button>
+    <button id="settingsThemeTab" type="button" onclick="setSettingsTab('theme')">Theme</button>
     <button id="settingsActivityTab" onclick="setSettingsTab('activity')">Activity</button>
     <button id="settingsProTab" onclick="setSettingsTab('pro')">Pro</button>
   </div>
 
   <div class="settingsBody">
     <div id="settingsMainPanel">
-      <div class="settingsLabel">Appearance</div>
-      <div class="themeSwitch">
-        <button id="lightThemeBtn" onclick="setTheme('light')">☀︎ Light</button>
-        <button id="darkThemeBtn" onclick="setTheme('dark')">☾ Dark</button>
-      </div>
-      <div class="settingsHint">Benza Bullion remembers your appearance choice on this device.</div>
-
       <div class="settingsAccountCard">
         <div class="settingsAccountTitle">Account</div>
 
@@ -6669,6 +6663,15 @@ html:not([data-theme="dark"]) .benzaGuestLockCreate{color:#FFFDF8}
         <div class="settingsDeleteNote">Permanently deletes your Benza Bullion account and associated portfolio data. This cannot be undone. Account deletion does not cancel Apple subscriptions; billing continues until you cancel through Apple.</div>
         <button class="settingsAccountButton" type="button" onclick="openAppleSubscriptionManagement()">Manage Apple Subscriptions</button>
       </div>
+    </div>
+
+    <div id="settingsThemePanel" style="display:none">
+      <div class="settingsLabel">Appearance</div>
+      <div class="themeSwitch">
+        <button id="lightThemeBtn" onclick="setTheme('light')">☀︎ Light</button>
+        <button id="darkThemeBtn" onclick="setTheme('dark')">☾ Dark</button>
+      </div>
+      <div class="settingsHint">Benza Bullion remembers your appearance choice on this device.</div>
     </div>
 
     <div id="settingsNotificationsPanel" style="display:none">
@@ -13008,27 +13011,31 @@ let activeSettingsTab='settings';
 
 function setSettingsTab(tab){
   refreshBenzaReleaseVersion();
-  activeSettingsTab=['settings','notifications','activity','pro'].includes(tab)?tab:'settings';
+  activeSettingsTab=['settings','theme','notifications','activity','pro'].includes(tab)?tab:'settings';
 
   const main=document.getElementById('settingsMainPanel');
+  const theme=document.getElementById('settingsThemePanel');
   const notifications=document.getElementById('settingsNotificationsPanel');
   const activity=document.getElementById('settingsActivityPanel');
   const pro=document.getElementById('settingsProPanel');
   const mainBtn=document.getElementById('settingsMainTab');
+  const themeBtn=document.getElementById('settingsThemeTab');
   const tabs=document.getElementById('settingsSectionTabs');
   const activityBtn=document.getElementById('settingsActivityTab');
   const proBtn=document.getElementById('settingsProTab');
   const title=document.getElementById('settingsHeaderTitle');
 
   if(main) main.style.display=activeSettingsTab==='settings'?'block':'none';
+  if(theme) theme.style.display=activeSettingsTab==='theme'?'block':'none';
   if(notifications) notifications.style.display=activeSettingsTab==='notifications'?'block':'none';
   if(activity) activity.style.display=activeSettingsTab==='activity'?'block':'none';
   if(pro) pro.style.display=activeSettingsTab==='pro'?'block':'none';
   if(mainBtn) mainBtn.classList.toggle('active',activeSettingsTab==='settings');
+  if(themeBtn) themeBtn.classList.toggle('active',activeSettingsTab==='theme');
   if(tabs) tabs.hidden=activeSettingsTab==='notifications';
   if(activityBtn) activityBtn.classList.toggle('active',activeSettingsTab==='activity');
   if(proBtn) proBtn.classList.toggle('active',activeSettingsTab==='pro');
-  if(title) title.textContent=activeSettingsTab==='activity'?'Activity':activeSettingsTab==='notifications'?'Notifications':activeSettingsTab==='pro'?'Benza Bullion Pro':'Settings';
+  if(title) title.textContent=activeSettingsTab==='activity'?'Activity':activeSettingsTab==='notifications'?'Notifications':activeSettingsTab==='pro'?'Benza Bullion Pro':activeSettingsTab==='theme'?'Theme':'Settings';
 
   if(activeSettingsTab==='notifications'){
     loadNotificationPreferences();
