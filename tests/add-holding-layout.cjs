@@ -15,7 +15,7 @@ const layoutBrowsers=[];
    await page.setContent('<!doctype html><html class="native-app" data-theme="'+theme+'"><head><meta name="viewport" content="width=device-width,initial-scale=1"><style>'+styles+'</style></head><body>'+form+'</body></html>');
    await page.evaluate(({pro,metal})=>{
     document.getElementById('addScreen').classList.add('show');
-    document.getElementById('holdingWeightLabel').textContent='Weight per piece ('+(metal==='copper'?'avoirdupois oz':'troy oz')+')';
+    document.getElementById('holdingWeightUnit').options[0].text=metal==='copper'?'Oz':'Troy oz';
     document.getElementById('proInventoryFields').hidden=!pro;
     document.getElementById('proInventoryFields').open=pro;
     document.getElementById('proInventoryTeaser').hidden=pro;
@@ -29,7 +29,13 @@ const layoutBrowsers=[];
     const bounds=form.getBoundingClientRect();
     const visible=[...form.querySelectorAll('input,select,textarea,.dateField,.money,.row,.inventoryDetails,.save')].filter(e=>e.getClientRects().length);
     const overflow=visible.filter(e=>{const r=e.getBoundingClientRect();return r.left<bounds.left-.5||r.right>bounds.right+.5}).map(e=>e.id||e.className);
-    const rowErrors=[...form.querySelectorAll('.row')].filter(e=>e.getClientRects().length).filter(row=>{const rs=[...row.querySelectorAll('input')].map(e=>e.getBoundingClientRect());return Math.abs(rs[0].top-rs[1].top)>.5||Math.abs(rs[0].width-rs[1].width)>.5}).length;
+    const rowErrors=[...form.querySelectorAll('.row')].filter(e=>e.getClientRects().length).filter(row=>{
+     const rs=[...row.querySelectorAll('input,select')].map(e=>e.getBoundingClientRect());
+     if(row.classList.contains('holdingMeasurementRow')){
+      return rs.length!==3||rs.some((r,i)=>Math.abs(r.top-rs[0].top)>.5||Math.abs(r.height-rs[0].height)>.5||(i>0&&r.left<=rs[i-1].right));
+     }
+     return Math.abs(rs[0].top-rs[1].top)>.5||Math.abs(rs[0].width-rs[1].width)>.5;
+    }).length;
     const date=document.getElementById('dateDisplay').getBoundingClientRect();
     const dateWrap=document.querySelector('.dateField').getBoundingClientRect();
     sheet.scrollTop=sheet.scrollHeight;

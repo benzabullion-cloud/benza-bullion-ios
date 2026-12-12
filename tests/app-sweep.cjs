@@ -107,12 +107,12 @@ window.supabase={createClient:()=>({
   assert.equal(await page.locator('#saleGainPreview').textContent(),'+$1,000.00');
   assert.match(await page.evaluate(()=>proHoldingInsightHtml(holdings[0])),/No cost to recover/);
   await page.evaluate(()=>{closeSaleModal();openManualAdd();selectMetal('copper');});
-  assert.match(await page.locator('#holdingWeightLabel').textContent(),/avoirdupois oz/);
+  assert.match(await page.locator('#holdingQuantityHint').textContent(),/avoirdupois oz/);
   await page.locator('#qty').fill('5');
   await page.locator('#weight').fill('1');
   assert.match(await page.locator('#holdingQuantityHint').textContent(),/Total entered: 5 avoirdupois oz/);
   await page.evaluate(()=>{selectMetal('gold');closeAdd();});
-  assert.match(await page.locator('#holdingWeightLabel').textContent(),/troy oz/);
+  assert.match(await page.locator('#holdingQuantityHint').textContent(),/troy oz/);
   console.log('Check sale date sizing, centering and correction sync in '+engineName);
   for(const viewport of [{width:320,height:844},{width:360,height:844},{width:390,height:844},{width:430,height:932},{width:844,height:390}])for(const theme of ['dark','light'])for(const editing of [false,true]){
    await page.setViewportSize(viewport);
