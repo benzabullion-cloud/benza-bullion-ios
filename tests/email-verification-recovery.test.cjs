@@ -1,0 +1,28 @@
+const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
+const html=fs.readFileSync('App/public/index.html','utf8');
+function setup(){
+ const nodes=new Map(),calls=[];let now=100000;
+ const c={authMode:'login',currentUser:null,guestBrowsing:false,authRequestGeneration:0,handleAuth:{},handleSocialAuth:{},Date:{now:()=>now},
+ document:{getElementById:id=>{if(!nodes.has(id))nodes.set(id,{value:'',textContent:'',disabled:false});return nodes.get(id)}},
+ setAuthError:m=>calls.push(['error',m]),clearAuthPassword:()=>calls.push(['clear']),onSignedIn:async()=>calls.push(['signedIn']),initSupabase:()=>{},
+ supabaseClient:{auth:{resend:async a=>{calls.push(['resend',a]);return {error:null}},verifyOtp:async a=>{calls.push(['verify',a]);return {data:{session:{},user:{id:'fictional'}},error:null}},signOut:async()=>calls.push(['signOut'])}}};
+ const start=html.indexOf('async function resendSignupVerification(){'),end=html.indexOf('async function requestPasswordReset(){',start);
+ assert.ok(start>=0&&end>start);vm.createContext(c);vm.runInContext(html.slice(start,end),c);
+ const node=id=>c.document.getElementById(id);node('authEmail').value='collector@example.test';node('authVerificationCode').value='12345678';
+ return {c,node,calls,advance:ms=>now+=ms};
+}
+test('resend sends only signup request and gives generic recovery instructions',async()=>{const {c,node,calls}=setup();await c.resendSignupVerification();assert.equal(calls.filter(x=>x[0]==='resend').length,1);assert.equal(calls.find(x=>x[0]==='resend')[1].type,'signup');assert.match(node('authStatus').textContent,/If this address needs verification/);assert.equal(node('authVerificationResend').disabled,false)});
+test('resend blocks duplicate and cooldown, then permits retry',async()=>{const {c,calls,advance}=setup();await Promise.all([c.resendSignupVerification(),c.resendSignupVerification()]);await c.resendSignupVerification();assert.equal(calls.filter(x=>x[0]==='resend').length,1);advance(60000);await c.resendSignupVerification();assert.equal(calls.filter(x=>x[0]==='resend').length,2)});
+test('invalid email and recovery mode never send',async()=>{const {c,node,calls}=setup();node('authEmail').value='invalid';await c.resendSignupVerification();c.authMode='recovery';node('authEmail').value='collector@example.test';await c.resendSignupVerification();assert.equal(calls.filter(x=>x[0]==='resend').length,0)});
+test('guest registration receives resend feedback',async()=>{const {c,node}=setup();c.guestBrowsing=true;await c.resendSignupVerification();assert.match(node('authStatus').textContent,/newest email/)});
+test('rate limit is explained without raw provider details',async()=>{const {c,calls}=setup();c.supabaseClient.auth.resend=async()=>({error:{status:429,message:'private detail'}});await c.resendSignupVerification();assert.match(calls.at(-1)[1],/Too many requests/);assert.doesNotMatch(calls.at(-1)[1],/private detail/)});
+test('eight digit verification requires real session and clears code',async()=>{const {c,node,calls}=setup();await c.verifySignupCode();assert.equal(c.currentUser.id,'fictional');assert.equal(node('authVerificationCode').value,'');assert.equal(calls.find(x=>x[0]==='verify')[1].type,'email');assert.ok(calls.some(x=>x[0]==='signedIn'))});
+test('invalid or expired code does not establish session',async()=>{const {c,node,calls}=setup();node('authVerificationCode').value='12';await c.verifySignupCode();assert.equal(calls.filter(x=>x[0]==='verify').length,0);node('authVerificationCode').value='12345678';c.supabaseClient.auth.verifyOtp=async()=>({error:{status:403}});await c.verifySignupCode();assert.equal(c.currentUser,null);assert.match(calls.at(-1)[1],/Could not verify/)});
+test('late verification after guest choice signs out stale session',async()=>{const {c,calls}=setup();let finish;c.supabaseClient.auth.verifyOtp=()=>new Promise(r=>finish=r);const pending=c.verifySignupCode();c.authRequestGeneration++;c.guestBrowsing=true;finish({data:{session:{},user:{id:'old'}}});await pending;assert.equal(c.currentUser,null);assert.ok(calls.some(x=>x[0]==='signOut'));assert.ok(!calls.some(x=>x[0]==='signedIn'))});
+test('missing verification session is rejected',async()=>{const {c,calls}=setup();c.supabaseClient.auth.verifyOtp=async()=>({data:{user:{id:'fictional'},session:null}});await c.verifySignupCode();assert.equal(c.currentUser,null);assert.ok(!calls.some(x=>x[0]==='signedIn'))});
+
+test('six and ten digit codes remain compatible with server-configured lengths',async()=>{for(const token of ['123456','1234567890']){const {c,node,calls}=setup();node('authVerificationCode').value=token;await c.verifySignupCode();assert.equal(calls.find(x=>x[0]==='verify')[1].token,token)}});
+test('eight digit code is transmitted intact including leading zeros',async()=>{const {c,node,calls}=setup();node('authVerificationCode').value='00123456';await c.verifySignupCode();assert.equal(calls.find(x=>x[0]==='verify')[1].token,'00123456')});
+
+test('resend gives explicit iCloud Junk and verification-code recovery guidance',async()=>{const {c,node}=setup();await c.resendSignupVerification();const message=node('authStatus').textContent;assert.match(message,/iCloud Junk/);assert.match(message,/Search for Benza Bullion/);assert.match(message,/newest email/);assert.match(message,/verification code/)});
+test('signup and unverified login explain junk folders and code fallback',()=>{assert.match(html,/Check your Inbox and Junk or Spam folders for Benza Bullion/);assert.match(html,/Your email is not verified yet. Search your Inbox and Junk or Spam folders/);assert.match(html,/check your email address and select Resend verification email/)});

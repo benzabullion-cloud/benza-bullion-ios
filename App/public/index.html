@@ -4776,6 +4776,20 @@ nav > div{
   font-weight:650;font-size:13px;cursor:pointer;
 }
 .authRecoveryButton:hover{color:#b26d00}
+.authVerificationPanel{width:100%;border:1px solid var(--border);border-radius:16px;padding:12px 14px;margin:8px 0;background:var(--surface);box-sizing:border-box}
+.authVerificationPanel[hidden]{display:none}
+.authVerificationPanel summary{display:flex;align-items:center;justify-content:center;gap:8px;min-height:44px;cursor:pointer;color:var(--text);font-weight:700;font-size:14px;list-style:none}
+.authVerificationPanel summary::-webkit-details-marker{display:none}
+.authVerificationPanel summary:focus-visible{outline:2px solid #c88719;outline-offset:3px}
+.authVerificationPanel summary:after{content:'+';color:#c88719;font-size:20px}
+.authVerificationPanel[open] summary:after{content:'−'}
+.authVerificationPanel .authBrand{font-size:23px;margin-top:12px;text-align:center}
+.authVerificationPanel .authVerificationHeading{text-align:center;color:var(--text);font-size:17px;margin:8px 0}
+.authVerificationPanel .authVerificationHint{font-size:13px;line-height:1.45;color:var(--muted);margin:8px 0}
+.authVerificationPanel #authVerificationCode{letter-spacing:5px;text-align:center;font-weight:700;color:var(--text);background:var(--surface)}
+.authVerificationPanel #authVerificationCodeButton{margin-top:12px}
+.authVerificationPanel .authRecoveryButton{min-height:44px}
+.authVerificationPanel button:disabled{opacity:.5}
 
 /* Keep sign-in choices distinct and the secondary actions compact. */
 .authCard .authSub{margin-bottom:16px}
@@ -5810,6 +5824,16 @@ html:not([data-theme="dark"]) .benzaGuestLockCreate{color:#FFFDF8}
     <button class="authToggle" id="authToggle" type="button" onclick="toggleAuthMode()">Need an account? Create one</button>
     <button class="authRecoveryButton" id="authRecoveryButton" type="button" onclick="requestPasswordReset()">Forgot password?</button>
     </div>
+    <details id="authVerificationCodePanel" class="authVerificationPanel">
+      <summary>Verify email / resend verification</summary>
+      <div class="authBrand" aria-label="Benza Bullion">benza <span>bullion</span></div>
+      <h2 class="authVerificationHeading">Verify your email</h2>
+      <p class="authVerificationHint">Enter your email address above. Check your inbox or spam folder for your newest verification email. If it includes a code, enter it here.</p>
+      <label class="authLabel" for="authVerificationCode">Email verification code</label>
+      <input id="authVerificationCode" class="authInput" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="10" placeholder="Enter full code">
+      <button class="authButton" id="authVerificationCodeButton" type="button" onclick="verifySignupCode()">Verify email</button>
+      <button class="authRecoveryButton" id="authVerificationResend" type="button" onclick="resendSignupVerification()">Resend verification email</button>
+    </details>
     <button id="guestBrowseButton" class="guestBrowseButton" type="button" onclick="continueAsGuest()">Continue without an account</button>
     <div class="authLegalLinks"><a href="privacy.html">Privacy</a><a href="terms.html">Terms</a><a href="support.html">Support</a></div>
     <div id="authError" role="alert" aria-live="assertive" class="authError"></div>
@@ -8889,6 +8913,11 @@ function setAuthMode(mode){
 
   const guestButton=document.getElementById('guestBrowseButton');
   if(guestButton)guestButton.hidden=authMode==='recovery';
+  const resendButton=document.getElementById('authVerificationResend');
+  if(resendButton)resendButton.style.display=authMode==='recovery'?'none':'block';
+  const codePanel=document.getElementById('authVerificationCodePanel');
+  if(codePanel){codePanel.hidden=authMode==='recovery';codePanel.open=false;}
+  const codeField=document.getElementById('authVerificationCode');if(codeField)codeField.value='';
   updateSocialAuthButtons();
   updateSavedLoginButton();
   hideRecentEmails();
@@ -9001,6 +9030,81 @@ function saveRememberedLogin(email){
     localStorage.setItem(BENZA_REMEMBERED_EMAIL,email);
   }catch(_){}
 }
+async function resendSignupVerification(){
+  if(handleAuth.pending||handleSocialAuth.pending||resendSignupVerification.pending||authMode==='recovery'||currentUser)return;
+  const email=(document.getElementById('authEmail')?.value||'').trim();
+  const status=document.getElementById('authStatus');
+  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){
+    setAuthError('Enter your email address first.');return;
+  }
+  const button=document.getElementById('authVerificationResend');
+  if(Date.now()<(resendSignupVerification.nextAt||0)){
+    if(status)status.textContent='Please wait at least 60 seconds before requesting another verification email.';return;
+  }
+  const generation=authRequestGeneration,mode=authMode;
+  const active=()=>generation===authRequestGeneration&&mode===authMode&&!currentUser;
+  resendSignupVerification.pending=true;
+  resendSignupVerification.nextAt=Date.now()+60000;
+  if(button)button.disabled=true;
+  setAuthError('');
+  if(status)status.textContent='Requesting verification email…';
+  try{
+    initSupabase();
+    const {error}=await supabaseClient.auth.resend({type:'signup',email,options:{emailRedirectTo:'https://benzabullion.com/verify-email.html'}});
+    if(error)throw error;
+    if(active()&&status)status.textContent='If this address needs verification, an email has been requested. Check your Inbox and Junk or Spam folders (including iCloud Junk). Search for Benza Bullion. Use the newest email link or enter its verification code here.';
+  }catch(err){
+    if(active()){
+      if(status)status.textContent='';
+      setAuthError(err?.status===429?'Too many requests. Please wait before trying again.':'We could not complete the request. Please try again later or contact Support.');
+    }
+  }finally{
+    resendSignupVerification.pending=false;
+    if(button)button.disabled=false;
+  }
+}
+
+async function verifySignupCode(){
+  if(handleAuth.pending||handleSocialAuth.pending||resendSignupVerification.pending||authMode==='recovery'||currentUser)return;
+  const email=(document.getElementById('authEmail')?.value||'').trim();
+  const field=document.getElementById('authVerificationCode');
+  const token=(field?.value||'').trim();
+  const status=document.getElementById('authStatus');
+  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||!/^\d{6,10}$/.test(token)){
+    setAuthError('Enter your email address and the full verification code from your newest verification email.');return;
+  }
+  if(Date.now()<(verifySignupCode.nextAt||0)){setAuthError('Please wait a moment before trying again.');return;}
+  verifySignupCode.nextAt=Date.now()+3000;
+  handleAuth.pending=true;
+  const generation=++authRequestGeneration,mode=authMode;
+  const button=document.getElementById('authVerificationCodeButton');
+  if(button)button.disabled=true;
+  if(field)field.value='';
+  setAuthError('');
+  if(status)status.textContent='Verifying email…';
+  try{
+    initSupabase();
+    const result=await supabaseClient.auth.verifyOtp({email,token,type:'email'});
+    if(generation!==authRequestGeneration||mode!==authMode){
+      if(result.data?.session)await supabaseClient.auth.signOut({scope:'local'});
+      return;
+    }
+    if(result.error||!result.data?.session||!result.data?.user)throw result.error||new Error('No verification session');
+    currentUser=result.data.user;
+    clearAuthPassword();
+    if(status)status.textContent='';
+    await onSignedIn();
+  }catch(err){
+    if(generation===authRequestGeneration&&mode===authMode&&!currentUser){
+      if(status)status.textContent='';
+      setAuthError(err?.status===429?'Too many verification attempts. Please wait before trying again.':'Could not verify that code. Check the newest email or request another verification email.');
+    }
+  }finally{
+    handleAuth.pending=false;
+    if(button)button.disabled=false;
+  }
+}
+
 async function requestPasswordReset(){
   if(handleSocialAuth.pending)return;
   setAuthError('');
@@ -9154,7 +9258,7 @@ async function handleAuth({savedLogin=false}={}){
     status.textContent=mode==='login'?'Signing in…':'Creating account…';
     const result=mode==='login'
       ? await supabaseClient.auth.signInWithPassword({email,password})
-      : await supabaseClient.auth.signUp({email,password,options:{data:{name:'Bullion Builder'}}});
+      : await supabaseClient.auth.signUp({email,password,options:{data:{name:'Bullion Builder'},emailRedirectTo:'https://benzabullion.com/verify-email.html'}});
 
     if(result.error)throw result.error;
     if(generation!==authRequestGeneration){
@@ -9163,7 +9267,8 @@ async function handleAuth({savedLogin=false}={}){
     }
 
     if(mode==='signup'&&!result.data.session){
-      status.textContent='Account created. Check your email to confirm your account, then log in.';
+      status.textContent='Check your Inbox and Junk or Spam folders for Benza Bullion. Open the newest verification link or enter its code below. If nothing arrives, check your email address and use Resend verification email.';
+      const panel=document.getElementById('authVerificationCodePanel');if(panel)panel.open=true;
       return;
     }
 
@@ -9185,7 +9290,11 @@ async function handleAuth({savedLogin=false}={}){
     await onSignedIn();
   }catch(err){
     status.textContent='';
-    setAuthError(err.message||'Authentication failed.');
+    if(err?.code==='email_not_confirmed'||/^email not confirmed\.?$/i.test(err?.message||'')){
+      const field=document.getElementById('authEmail');if(field&&savedLogin)field.value=email;
+      const panel=document.getElementById('authVerificationCodePanel');if(panel)panel.open=true;
+      setAuthError('Your email is not verified yet. Search your Inbox and Junk or Spam folders for Benza Bullion. Use the newest verification link or enter its code below. If nothing arrives, check your email address and select Resend verification email. Contact Support if you still need help.');
+    }else setAuthError(err.message||'Authentication failed.');
   }
   }finally{handleAuth.pending=false;}
 }
