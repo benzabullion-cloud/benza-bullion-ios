@@ -126,3 +126,19 @@ test('actual analytics renderer matches five-piece screenshot fixture and unknow
   rows[0].costKnown=false;context.renderAnalytics();
   assert.equal(nodes.get('anCost').textContent,'Unavailable');assert.equal(nodes.get('anSilverReturn').textContent,'—');
 });
+
+test('gram entry normalizes to existing ounce units for both preview and save',()=>{
+  const vm=require('node:vm');
+  const start=html.indexOf('function gramsPerHoldingOunce(');
+  const end=html.indexOf('\nfunction update(){',start);
+  const context={holdingWeightUnit:'oz',metal:'gold',weight:{value:'1'},update(){}};
+  vm.createContext(context);
+  vm.runInContext(html.slice(start,end),context);
+  assert.equal(context.holdingWeightInOunces(31.1034768,'g','gold'),1);
+  assert.equal(context.holdingWeightInOunces(28.349523125,'g','copper'),1);
+  assert.equal(context.holdingWeightInOunces(1,'oz','gold'),1);
+  context.changeHoldingWeightUnit('g');
+  assert.equal(Number(context.weight.value),31.1034768);
+  context.changeHoldingWeightUnit('oz');
+  assert.equal(Number(context.weight.value),1);
+});

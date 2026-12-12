@@ -11,10 +11,11 @@ const get=id=>{
  }
  return nodes.get(id);
 };
+get('holdingWeightUnit').options=[{value:'oz'},{value:'g'}];
 let active=true,updates=0;
 const context=vm.createContext({pendingHoldingPhotoPath:null,pendingHoldingReceiptPath:null,requestAccountAccess:()=>true,Date,Number,console,document:{getElementById:get,querySelectorAll:()=>[]},
  isProActive:()=>active,isBenzaNativeRuntime:()=>false,smartCameraPlugin:()=>null,
- ensureGlobalAddPortals(){},resetProInventoryForm(){get('holdingNotes').value='';get('holdingSerial').value=''},update(){updates++},
+ recordBenzaActivity(){},ensureGlobalAddPortals(){},resetProInventoryForm(){get('holdingNotes').value='';get('holdingSerial').value=''},update(){updates++},
  addScreen:get('addScreen'),weight:get('weight'),cost:get('cost')});
 vm.runInContext(html.slice(html.indexOf('const GOLD_PRODUCTS='),html.indexOf('function ensureGlobalAddPortals(')),context);
 vm.runInContext(html.slice(html.indexOf('let pendingSmartCameraSuggestion='),html.indexOf('function clearAttachmentObjectUrls')),context);

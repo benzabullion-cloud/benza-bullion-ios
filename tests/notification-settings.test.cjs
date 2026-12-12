@@ -40,15 +40,17 @@ test('first alert invites once per account and inline reminders follow delivery 
   const watch={hidden:true,querySelector:()=>null};
   const milestones={hidden:true,querySelector:()=>null};
   const values=new Map();
-  let settingsTab;
+  let settingsTab, enables=0, settingsOpens=0;
   const context=createContext({
     currentUser:{id:'current-user'},benzaWatchlist:[{}],activeMarketsTab:'watchlist',
-    document:{addEventListener(){},getElementById:id=>({
+    document:{addEventListener(){},querySelectorAll:()=>[],getElementById:id=>({
       priceNotificationInvite:dialog,watchNotificationInvite:watch,milestoneNotificationInvite:milestones,
       marketsScreen:{classList:{contains:()=>true}}
     })[id]},
     localStorage:{getItem:key=>values.get(key),setItem:(key,value)=>values.set(key,value)},
     updateNotificationUI:async()=>{},
+    nativeBenzaNotifications:()=>({enable:async()=>{enables++;return {permission:'granted',token:'fixture'}},openSettings:async()=>{settingsOpens++}}),
+    saveNativeBenzaSubscription:async()=>{},
     openSettings:tab=>{settingsTab=tab}
   });
   runInContext(html.slice(html.indexOf('let notificationInviteStatus'),html.indexOf('let nativeNotificationStatusLoad')),context);
@@ -62,10 +64,20 @@ test('first alert invites once per account and inline reminders follow delivery 
   await context.refreshPriceNotificationInvite('current-user',true);
   assert.equal(dialog.shown,1);
   dialog.open=true;
-  context.openNotificationInviteSettings();
+  await context.enableFromNotificationInvite();
+  assert.equal(enables,1);
   assert.equal(dialog.open,false);
   assert.equal(settingsTab,'notifications');
+  context.setNotificationInviteStatus('current-user','blocked');
+  await context.enableFromNotificationInvite();
+  assert.equal(settingsOpens,1);
+  assert.equal(enables,1);
   context.setNotificationInviteStatus('current-user','enabled');
   assert.equal(watch.hidden,true);
   assert.equal(milestones.hidden,true);
+});
+
+test('Home Screen bell opens notifications directly and the Settings tab list omits it',()=>{
+  assert.match(html,/class="dashboardHeaderActions">[\s\S]*?onclick="openSettings\('notifications'\)" aria-label="Notifications"[\s\S]*?onclick="openSettings\(\)" aria-label="Settings"/);
+  assert.doesNotMatch(html,/id="settingsNotificationsTab"/);
 });

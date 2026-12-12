@@ -8,6 +8,9 @@ const id=n=>'00000000-0000-0000-0000-'+String(n).padStart(12,'0');
   create role anon; create role authenticated; create role service_role;
   create schema auth; create schema storage;
   create table auth.users(id uuid primary key);
+  create function auth.jwt() returns jsonb language sql stable as $$
+    select coalesce(nullif(current_setting('request.jwt.claims',true), ''), '{}')::jsonb;
+  $$;
   create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;
   create table storage.buckets(id text primary key,name text,public boolean,file_size_limit bigint,allowed_mime_types text[]);
   create table storage.objects(bucket_id text references storage.buckets,name text primary key,created_at timestamptz not null default now());
@@ -15,7 +18,7 @@ const id=n=>'00000000-0000-0000-0000-'+String(n).padStart(12,'0');
   alter table storage.objects enable row level security;
   grant usage on schema auth,storage to anon,authenticated;
   grant select on storage.objects to anon,authenticated;
-  grant insert,delete on storage.objects to authenticated;
+  grant insert,update,delete on storage.objects to authenticated;
   create table public.notification_subscriptions(user_id uuid, enabled boolean);
   create table public.notification_events(user_id uuid, event_type text, event_key text, unique(user_id,event_type,event_key));
   insert into auth.users values ('${id(1)}'),('${id(2)}'),('${id(3)}');
@@ -57,5 +60,8 @@ const id=n=>'00000000-0000-0000-0000-'+String(n).padStart(12,'0');
    await db.exec(fs.readFileSync('supabase/tests/'+test,'utf8'));
    console.log(test+' passed');
   }
+  await db.exec(fs.readFileSync('supabase/migrations/20261212160000_profile_photos_and_app_activity.sql','utf8'));
+  await db.exec(fs.readFileSync('tests/profile-photos-and-activity.sql','utf8'));
+  console.log('Profile photo ownership and activity reporting passed');
  } finally { await db.close(); }
 })().catch(e=>{console.error(e);process.exitCode=1});
