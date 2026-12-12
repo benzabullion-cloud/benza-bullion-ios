@@ -179,48 +179,30 @@ async function isAuthorizedWorker(req: Request) {
   return !error && data === true;
 }
 
-async function fetchMetalPrice(metal: string) {
-  const symbol = symbols[metal];
-
-  if (!symbol) {
-    throw new Error(`Unknown metal: ${metal}`);
-  }
-
-  const response = await fetch(
-    `https://api.gold-api.com/price/${symbol}`,
-    { cache: "no-store", signal: AbortSignal.timeout(8000) },
-  );
-
-  if (!response.ok) {
-    throw new Error(
-      `Price request failed for ${metal}: ${response.status}`,
-    );
-  }
-
+// Use the same normalized pricing endpoint as the released app and snapshot worker.
+async function fetchAllPrices(): Promise<Record<string, number>> {
+  const response = await fetch(`${SUPABASE_URL}/functions/v1/benza-market-prices`, {
+    cache: "no-store",
+    signal: AbortSignal.timeout(15000),
+    headers: { Accept: "application/json" },
+  });
+  if (!response.ok) throw new Error(`Market pricing endpoint HTTP ${response.status}`);
   const data = await response.json();
-  let value = Number(data.price);
-
-  if (!Number.isFinite(value) || value <= 0) {
-    throw new Error(`Invalid ${metal} price`);
+  if (data.success !== true || !["live", "cache"].includes(data.source) ||
+      (Array.isArray(data.stale_metals) && data.stale_metals.length)) {
+    throw new Error("Market pricing returned incomplete or stale quotes");
   }
-
-  // Gold API HG = USD / avoirdupois pound.
-  // Benza tracks copper by avoirdupois ounce.
-  if (metal === "copper") {
-    value /= 16;
-  }
-
-  return value;
-}
-
-async function fetchAllPrices() {
   const prices: Record<string, number> = {};
-
-  await Promise.all(Object.keys(symbols).map(async metal => {
-    try { prices[metal] = await fetchMetalPrice(metal); }
-    catch (error) { console.error(`Price error for ${metal}`, error); }
-  }));
-
+  for (const metal of Object.keys(symbols)) {
+    const value = Number(data.prices?.[metal]);
+    const timestamp = Date.parse(data.source_updated_at?.[metal]);
+    if (!Number.isFinite(value) || value <= 0 || !Number.isFinite(timestamp) ||
+        timestamp > Date.now() + 60000) {
+      throw new Error(`Missing or invalid ${metal} quote`);
+    }
+    // Market endpoint already converts copper to USD per avoirdupois ounce.
+    prices[metal] = value;
+  }
   return prices;
 }
 
@@ -408,6 +390,98 @@ async function recordEvent(
 
   if (error && error.code !== "23505") {
     throw error;
+  }
+}
+
+async function processCommunityReviewAlerts() {
+  const { data, error } = await supabase.rpc("benza_pending_community_review_alerts");
+  if (error) throw error;
+  let sent = 0;
+  for (const { user_id, post_id } of data ?? []) {
+    const event = { user_id, event_type: "community_review", event_key: post_id };
+    const reservation = await supabase.from("notification_events").insert(event);
+    if (reservation.error?.code === "23505") continue;
+    if (reservation.error) throw reservation.error;
+
+    let accepted = false;
+    try {
+      const result = await sendPush(user_id, {
+        title: "New Community post awaiting review",
+        body: "Open Benza Bullion to review the submission.",
+        tag: "community-review-" + post_id,
+        url: APP_URL + "/#community-review",
+      });
+      accepted = result.sent > 0;
+      sent += result.sent;
+    } finally {
+      if (!accepted) {
+        const { error: releaseError } = await supabase.from("notification_events").delete().match(event);
+        if (releaseError) console.error("Could not release Community notification reservation", releaseError);
+      }
+    }
+  }
+  return sent;
+}
+
+async function processCommunityActivityPush(groups = false) {
+  const {data,error} = await supabase.rpc(groups ? "benza_pending_group_push" : "benza_pending_community_activity_push");
+  if (error) throw error;
+  const messages: Record<string,string> = {
+    group_invite:"You have a group invitation.", group_reply:"Someone replied to your group message.",
+    group_mention:"A collector mentioned you in a group.",
+    follow:"A collector followed you.", like:"A collector liked your post.",
+    reply:"Someone replied to your comment.", mention:"A collector mentioned you.",
+    comment:"There’s new discussion on your post.", report:"Published Community content needs review."
+  };
+  for (const row of data ?? []) {
+    const event = {user_id:row.user_id, event_type:"community_" + row.kind, event_key:row.event_key};
+    const reserved = await supabase.from("notification_events").insert(event);
+    if (reserved.error?.code === "23505") continue;
+    if (reserved.error) throw reserved.error;
+    const report = row.kind === "report";
+    let route = "community-thread/" + row.post_id + "/" + (row.comment_id ?? "");
+    if (groups) route = "community-thread/" + (row.kind === "group_invite" ? "invites/" : "group/") + row.group_id;
+    if (report) route = "community-review";
+    if (row.kind === "follow") route = "community-thread/profile/" + row.event_key;
+    let delivered = false;
+    try {
+      const result = await sendPush(row.user_id, {title:"Benza Bullion Community",body:messages[row.kind],
+        tag:report ? "community-review-report-" + row.event_key : route,url:APP_URL + "/#" + route});
+      delivered = result.sent > 0;
+    } finally {
+      if (!delivered) await supabase.from("notification_events").delete().match(event);
+    }
+  }
+}
+
+async function processCommunityReviewReminders() {
+  const { data, error } = await supabase.rpc("benza_pending_community_review_reminders");
+  if (error) throw error;
+  for (const { user_id, post_ids } of data ?? []) {
+    const events = post_ids.map((id: string) => ({
+      user_id, event_type: "community_review_reminder", event_key: id,
+    }));
+    const claim = await supabase.from("notification_events").upsert(events, {
+      onConflict: "user_id,event_type,event_key", ignoreDuplicates: true,
+    }).select("id");
+    if (claim.error) throw claim.error;
+    if (!claim.data.length) continue;
+    let accepted = false;
+    try {
+      const result = await sendPush(user_id, {
+        title: "Community review reminder",
+        body: "Your review queue still has pending posts. Tap to review.",
+        tag: "community-review-reminder",
+        url: APP_URL + "/#community-review",
+      });
+      accepted = result.sent > 0;
+    } finally {
+      if (!accepted) {
+        const release = await supabase.from("notification_events").delete()
+          .in("id", claim.data.map(row => row.id));
+        if (release.error) throw release.error;
+      }
+    }
   }
 }
 
@@ -979,6 +1053,45 @@ Deno.serve(async (req) => {
       vapid.privateKey,
     );
 
+    try {
+      await processCommunityActivityPush();
+    } catch (error) {
+      console.error("Community activity push failed", error);
+    }
+    try {
+      await processCommunityActivityPush(true);
+    } catch (error) {
+      console.error("Group activity push failed",error);
+    }
+    // Cleanup is restricted to authorized worker calls and never touches other buckets.
+    try {
+      const { data: abandoned, error: lookupError } = await supabase.rpc("collector_group_orphan_photos");
+      if (lookupError) {
+        if (lookupError.code !== "PGRST202" && lookupError.code !== "42883") throw lookupError;
+      } else {
+        const paths = (abandoned ?? []).map((row: {path: string}) => row.path)
+          .filter((path: string) => /^[0-9a-f-]{36}\/[0-9a-f-]{36}\/[0-9a-f-]{36}\.jpg$/.test(path));
+        if (paths.length) {
+          const { error: removalError } = await supabase.storage.from("bullion-group-photos").remove(paths);
+          if (removalError) throw removalError;
+        }
+      }
+    } catch (error) {
+      console.error("Group photo cleanup failed", error);
+    }
+    let communityReviews = 0;
+    try {
+      communityReviews = await processCommunityReviewAlerts();
+    } catch (error) {
+      console.error("Community review notifications failed", error);
+    }
+
+    try {
+      await processCommunityReviewReminders();
+    } catch (error) {
+      console.error("Community review reminders failed", error);
+    }
+
     const prices = await fetchAllPrices();
 
     const users = await getActiveUserIds();
@@ -988,6 +1101,7 @@ Deno.serve(async (req) => {
       big_market_moves: 0,
       portfolio_milestones: 0,
       daily_summaries: 0,
+      community_reviews: communityReviews,
     };
 
     results.price_targets =
@@ -1022,7 +1136,7 @@ Deno.serve(async (req) => {
         results.price_targets +
         results.big_market_moves +
         results.portfolio_milestones +
-        results.daily_summaries,
+        results.daily_summaries + results.community_reviews,
     });
 
     return jsonResponse({
@@ -1032,7 +1146,7 @@ Deno.serve(async (req) => {
         results.price_targets +
         results.big_market_moves +
         results.portfolio_milestones +
-        results.daily_summaries,
+        results.daily_summaries + results.community_reviews,
       results,
       prices,
     });

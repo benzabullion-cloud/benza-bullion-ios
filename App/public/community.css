@@ -1,0 +1,586 @@
+.communityTabs,.communityFilters{display:flex;gap:8px;margin-bottom:14px}
+.communityTabs button,.communityFilters button,.communitySecondary,.communityPrimary{
+  min-height:42px;padding:8px 12px;border:1px solid var(--border);border-radius:11px;
+  background:var(--surface2);color:var(--text);font:inherit;font-size:13px;font-weight:700;cursor:pointer
+}
+.communityTabs button{flex:1}
+.communityTabs button[aria-pressed=true],.communityFilters button[aria-pressed=true]{
+  background:var(--surface);border-color:var(--gold)
+}
+.communityPrimary{background:#ecc17b;color:#2e1c08;border-color:#cf994e}
+.communityHeading{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin:18px 0 14px}
+.communityHeading h2,.communityDialog h2{margin:0;font-size:21px;color:var(--text)}
+.communityHeading p,.communityStatus,.communityResources{color:var(--muted);font-size:13px;line-height:1.45}
+.communityHeading p{margin:4px 0 0}
+.communityHeading{display:grid;gap:12px}
+.communityToolbar{display:flex;align-items:center;flex-wrap:wrap;gap:10px}
+.communityComposeButton{display:inline-flex;align-items:center;gap:6px;min-height:44px}
+.communityComposeButton svg{width:17px;height:17px;flex:none}
+#communityReviewTab{border:0;background:transparent;color:var(--text);font:inherit;font-size:13px;text-decoration:underline;text-underline-offset:3px;min-height:44px;cursor:pointer}
+#communityReviewTab[aria-pressed=true]{text-decoration-color:var(--gold);text-decoration-thickness:2px}
+.communityFilters{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;border-bottom:1px solid var(--border)}
+.communityFilters button{min-width:0;min-height:44px;padding:6px 2px;border:0;border-bottom:2px solid transparent;border-radius:0;background:transparent;color:var(--muted)}
+.communityFilters button[aria-pressed=true]{background:transparent;color:var(--text);border-bottom-color:var(--gold)}
+.communityFeed{display:grid;gap:16px;max-width:560px;margin:0 auto}
+.communityPost,.communityProfile{border:1px solid var(--border);border-radius:18px;background:var(--surface);overflow:hidden}
+.communityPostHead,.communityPostBody,.communityProfile{padding:12px 14px}
+.communityPostHead,.communityPostActions,.communityDialogActions{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+.communityPostHead{justify-content:space-between}
+.communityAuthor{border:0;background:none;color:var(--text);padding:4px 0;font:inherit;font-weight:800;cursor:pointer}
+.communityBadge{color:var(--muted);font-size:12px;font-weight:650}
+.communityPhoto{display:block;width:100%;max-height:480px;aspect-ratio:4/3;object-fit:contain;background:var(--surface3)}
+.communityPostBody p,.communityProfile p{margin:0 0 10px;color:var(--text);line-height:1.45;overflow-wrap:anywhere}
+.communityPostActions .communitySecondary[aria-pressed=true]{border-color:var(--gold)}
+.communityDialog{width:min(calc(100% - 28px),460px);box-sizing:border-box;border-radius:18px;border:1px solid var(--border);background:var(--surface);color:var(--text);padding:18px}
+.communityDialog::backdrop{background:#0008}
+.communityDialog label{display:grid;gap:4px;margin-top:10px;font-size:13px;font-weight:650}
+.communityDialog input,.communityDialog select,.communityDialog textarea{box-sizing:border-box;width:100%;min-width:0;padding:8px;border:1px solid var(--border);border-radius:8px;background:var(--surface2);color:var(--text);font:inherit}
+.communityDialogActions{justify-content:flex-end;margin-top:12px}
+.communityPhotoStatus{padding:12px 14px;margin:0;color:var(--muted);font-size:13px}
+#newsRefreshButton[hidden],#communityPanel[hidden],#communityMarketNews[hidden],#communityReviewTab[hidden],#communityMore[hidden]{display:none}
+#communityMore{display:block;margin:12px auto}
+.communityResources{display:flex;flex-wrap:wrap;gap:0 14px;margin-top:2px;font-size:12px}
+.communityResources a{display:inline-flex;align-items:center;min-height:32px;color:inherit;text-underline-offset:3px}
+.communityResources a:focus-visible,.communityResources a:hover{color:var(--text)}
+
+.communityProfileHead{display:flex;align-items:center;justify-content:space-between;gap:0 8px;flex-wrap:wrap}
+.communityProfileAction{
+  border:0;background:transparent;color:var(--text);padding:3px 4px;min-height:36px;
+  font:inherit;font-size:12px;font-weight:650;text-decoration:underline;text-underline-offset:3px;cursor:pointer
+}
+.communityProfileHead h3{margin:0;color:var(--text);font-size:16px;overflow-wrap:anywhere}
+.communityProfileStats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:12px 0 0;padding-top:10px;border-top:1px solid var(--border)}
+.communityProfileStats div{display:flex;flex-direction:column-reverse;justify-content:flex-end;gap:2px;min-width:0}
+.communityProfileStats dt{color:var(--muted);font-size:11px;line-height:1.25;overflow-wrap:anywhere}
+.communityProfileStats dd{margin:0;color:var(--text);font-size:16px;font-weight:800;font-variant-numeric:tabular-nums}
+
+/* Community photo composer */
+.communityDialog:has(.communityPhotoPicker){
+  padding:clamp(16px,5vw,24px);border-radius:22px;max-height:85dvh;overflow:auto;
+  box-shadow:0 18px 60px #0005
+}
+.communityDialog:has(.communityPhotoPicker) #communityFormFields{display:grid;gap:14px;margin:16px 0}
+.communityDialog:has(.communityPhotoPicker) label{margin:0;gap:6px}
+.communityDialog label.communityPhotoPicker{
+  position:relative;padding:16px;border:1px dashed var(--gold);border-radius:14px;
+  background:var(--surface2);text-align:center;cursor:pointer
+}
+.communityPhotoPicker strong{color:var(--text);font-size:16px}
+.communityPhotoPicker span,.communitySubmissionNote{color:var(--muted);font-size:13px;font-weight:400;overflow-wrap:anywhere}
+.communityDialog .communityPhotoPicker input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+.communityPhotoPicker:focus-within{outline:2px solid var(--gold);outline-offset:2px}
+.communityPieceDetails{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(125px,100%),1fr));gap:10px}
+.communityDialog:has(.communityPhotoPicker) :is(select,textarea,input:not([type=file])){
+  min-height:44px;padding:10px;border-radius:12px;font-size:16px;font-weight:400
+}
+.communitySubmissionNote{line-height:1.45;margin:0}
+.communityDialog:has(.communityPhotoPicker) .communityDialogActions{display:grid;grid-template-columns:1fr 2fr}
+.communityDialog:has(.communityPhotoPicker) .communityDialogActions button{min-height:44px}
+
+.communityPieceDetails[hidden]{display:none}
+
+.communityTabs{gap:3px;padding:3px;background:var(--surface2);border-radius:14px}
+.communityTabs button{min-height:44px;border:0;background:transparent;color:var(--muted)}
+.communityTabs button[aria-pressed=true]{background:var(--surface);color:var(--gold);box-shadow:0 1px 4px #0003}
+.communityProfile .communityBio{margin:12px 0 0;white-space:pre-line}
+
+.communityPostOptions{margin-inline-start:auto}
+.communityPostOptions summary{display:grid;place-items:center;margin-inline-start:auto;width:44px;min-height:44px;color:var(--muted);cursor:pointer;list-style:none;border-radius:12px}
+.communityPostOptions summary::-webkit-details-marker{display:none}
+.communityPostOptions[open]{flex-basis:100%;display:block;text-align:end}
+.communityPostOptions[open] summary{background:var(--surface2);color:var(--text)}
+.communityPostOptions button{display:block;margin:4px 0 0 auto;min-height:44px}
+
+.communityComments{margin-top:4px;border-top:1px solid var(--border)}
+.communityReaction{
+  display:inline-flex;align-items:center;justify-content:center;gap:5px;min-width:44px;min-height:44px;
+  padding:4px;color:var(--text);border:0;background:transparent;font:inherit;font-size:13px;cursor:pointer
+}
+.communityReaction svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.communityReaction[aria-pressed=true],.communityReaction[aria-expanded=true]{color:var(--gold)}
+
+.communityCommentOptions{flex-shrink:0;text-align:end}
+.communityCommentOptions summary{
+  display:grid;place-items:center;margin-inline-start:auto;width:44px;min-height:44px;
+  color:var(--muted);cursor:pointer;list-style:none
+}
+.communityCommentOptions summary::-webkit-details-marker{display:none}
+.communityCommentOptions button{display:block;margin:4px 0 0 auto;min-height:44px}
+
+.communityCommentList{display:grid;gap:8px}
+.communityCommentList h3{margin:0;color:var(--text)}
+.communityComment{padding:12px;border:1px solid var(--border);border-radius:12px;background:var(--surface2);overflow-wrap:anywhere}
+.communityComment p{margin:4px 0 8px;white-space:pre-wrap}
+/* Keep moderation cards separate from the compact in-feed thread. */
+.communityComments .communityCommentList{gap:0}
+.communityComments .communityCommentRow{
+  display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start;gap:4px 6px;
+  padding:4px 0;border:0;border-bottom:1px solid var(--border);border-radius:0;background:none
+}
+.communityCommentText{padding:5px 0;min-width:0;font-size:13px}
+.communityCommentText strong{font-size:12px}
+.communityPostBody .communityCommentText p{margin:1px 0 0}
+.communityCommentRow:has(.communityCommentOptions[open]) .communityCommentOptions{grid-column:1 / -1}
+.communityMoreComments{
+  justify-self:start;min-height:44px;padding:4px 0;border:0;background:none;
+  color:var(--text);font:inherit;font-size:12px;text-decoration:underline;cursor:pointer
+}
+.communityPostBody .communityCommentStatus{margin:6px 0 0;color:var(--muted);font-size:12px}
+.communityCommentStatus:empty{display:none}
+.communityCommentForm{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start;gap:6px;margin-top:8px}
+.communityCommentForm textarea{
+  box-sizing:border-box;width:100%;min-height:44px;padding:10px;border:1px solid var(--border);
+  border-radius:12px;background:var(--surface2);color:var(--text);font:inherit;font-size:16px;resize:vertical
+}
+.communityCommentForm button{min-height:44px}
+.communityCommentForm .communityCommentStatus{grid-column:1 / -1;margin-top:0}
+
+.communityPost{border-radius:20px;box-shadow:0 5px 16px #0001}
+.communityPostHead{padding:14px;gap:10px;background:linear-gradient(120deg,color-mix(in srgb,var(--gold) 6%,var(--surface)),var(--surface) 62%)}
+.communityPostIdentity,.communityProfilePreview{display:flex;align-items:center;gap:10px;min-width:0}
+.communityPostIdentity{flex:1 1 135px}
+.communityAvatar{
+  display:grid;place-items:center;flex:0 0 auto;width:36px;height:36px;border-radius:50%;
+  background:color-mix(in srgb,var(--gold) 15%,var(--surface2));color:var(--text);
+  border:1px solid color-mix(in srgb,var(--gold) 35%,var(--border));font-size:12px;font-weight:800
+}
+.communityPostByline{min-width:0;display:grid;gap:2px}
+.communityPostByline .communityAuthor{padding:0;text-align:start;overflow-wrap:anywhere;font-size:14px}
+.communityPostMetadata{display:grid;justify-items:end;gap:4px;text-align:right}
+.communityPostMetadata time{font-size:11px;color:var(--muted);line-height:1.25}
+.communityPostCategory{
+  padding:4px 8px;border-radius:99px;background:var(--surface2);color:var(--muted);
+  font-size:11px;font-weight:700;line-height:1.35
+}
+.communityPostBody .communityPostCaption{margin-bottom:8px;white-space:pre-wrap}
+.communityDiscussion .communityPostCaption{font-size:17px}
+.communityPostBody .communityPostActions{column-gap:6px}
+.communityPost > .communityPhotoButton{border-block:1px solid var(--border)}
+
+.communityDialog:has(.communityProfilePreview){padding:clamp(16px,5vw,24px);border-radius:22px;max-height:85dvh;overflow:auto}
+.communityDialog:has(.communityProfilePreview) #communityFormFields{display:grid;gap:14px;margin-top:8px}
+.communityProfileHint,.communityBioCount{color:var(--muted);font-size:12px;line-height:1.45;margin:0}
+.communityProfilePreview{padding:12px;border-radius:14px;border:1px solid var(--border);background:var(--surface2)}
+.communityProfilePreview .communityAvatar{width:42px;height:42px}
+.communityPreviewIdentity{min-width:0;overflow-wrap:anywhere}
+.communityPreviewIdentity p{margin:3px 0 0;white-space:pre-line;font-size:13px;color:var(--muted)}
+.communityDialog:has(.communityProfilePreview) label{margin:0;gap:6px}
+.communityDialog:has(.communityProfilePreview) :is(input,textarea){font-size:16px;font-weight:400;min-height:44px;padding:10px;border-radius:12px}
+.communityBioCount{justify-self:end;font-variant-numeric:tabular-nums}
+.communityDialog:has(.communityProfilePreview) .communityDialogActions{display:grid;grid-template-columns:1fr 2fr}
+.communityDialog:has(.communityProfilePreview) .communityDialogActions button{min-height:44px}
+
+.communityProfile{
+  padding:14px;border-radius:20px;box-shadow:0 5px 16px #0001;
+  background:linear-gradient(140deg,color-mix(in srgb,var(--gold) 7%,var(--surface)),var(--surface) 58%)
+}
+.communityProfileIdentity{display:flex;align-items:center;gap:9px;min-width:0}
+.communityProfileIdentity .communityAvatar{width:38px;height:38px}
+.communityProfileStats dd{color:var(--gold)}
+.communityPeopleSearch{padding:12px;border:1px solid var(--border);border-radius:16px;background:var(--surface)}
+.communityPeopleSearch h3{margin:0 0 8px;color:var(--text);font-size:14px}
+.communityPeopleForm{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
+.communityPeopleForm input{
+  min-width:0;min-height:44px;padding:8px 10px;border:1px solid var(--border);border-radius:11px;
+  background:var(--surface2);color:var(--text);font:inherit;font-size:16px
+}
+.communitySearchStatus{margin:8px 0 0;color:var(--muted);font-size:13px}
+.communitySearchStatus:empty,.communityPeopleResults:empty{display:none}
+.communityPeopleResults{list-style:none;padding:0;margin:8px 0 0}
+.communityPeopleResults li+li{border-top:1px solid var(--border)}
+.communityPersonResult{
+  display:flex;align-items:center;gap:10px;width:100%;min-height:48px;padding:6px 2px;border:0;
+  background:none;color:var(--text);font:inherit;text-align:start;cursor:pointer;overflow-wrap:anywhere
+}
+
+.communityProfilePostsHeading{display:flex;align-items:center;gap:10px;margin:4px 0 0;color:var(--text);font-size:14px}
+.communityProfilePostsHeading::after{content:"";flex:1;height:1px;background:var(--border)}
+
+.communityDiscoverFilters{display:flex;align-items:center;gap:4px 8px;flex-wrap:wrap;margin:0 0 12px}
+.communityDiscoverFilters[hidden],.communityDiscoverFilters [hidden],#communityDiscoverSelection:empty{display:none}
+.communityDiscoverFilters .communitySecondary{min-height:36px;padding:5px 10px}
+#communityDiscoverSelection{color:var(--gold);font-size:13px;font-weight:650}
+
+:is(.communityPostCategory,.communityAvatar)[data-metal="gold"]{--community-metal:#c88719}
+:is(.communityPostCategory,.communityAvatar)[data-metal="silver"]{--community-metal:#a6abb2}
+:is(.communityPostCategory,.communityAvatar)[data-metal="platinum"]{--community-metal:#89b9e8}
+:is(.communityPostCategory,.communityAvatar)[data-metal="palladium"]{--community-metal:#78c9a8}
+:is(.communityPostCategory,.communityAvatar)[data-metal="copper"]{--community-metal:#d86f3e}
+.communityPostCategory[data-metal]{
+  background:color-mix(in srgb,var(--community-metal) 16%,var(--surface2));
+  color:color-mix(in srgb,var(--community-metal) 50%,var(--text));
+  box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--community-metal) 38%,var(--border))
+}
+html[data-theme="dark"] .communityPostCategory[data-metal]{
+  color:color-mix(in srgb,var(--community-metal) 83%,var(--text))
+}
+.communityMyPostsHeader{display:grid;gap:8px}
+.communityMyPostFilters{display:flex;flex-wrap:wrap;gap:6px}
+.communityMyPostFilter{
+  min-height:36px;border:1px solid var(--border);border-radius:999px;padding:5px 12px;
+  background:var(--surface2);color:var(--muted);font:inherit;font-size:12px;font-weight:750;cursor:pointer
+}
+.communityMyPostFilter[aria-pressed=true]{
+  color:var(--text);background:color-mix(in srgb,var(--gold) 13%,var(--surface));border-color:var(--gold)
+}
+.communityMyPostsEmpty{margin:0}
+
+.communityWordmark{
+  display:flex;align-items:baseline;flex-wrap:wrap;gap:6px 10px;line-height:1.15
+}
+.communityWordmarkSection{
+  border-inline-start:1px solid var(--gold);padding-inline-start:10px;
+  color:var(--text);font-size:clamp(15px,5vw,21px);font-weight:650;letter-spacing:-.4px;white-space:nowrap
+}
+.communityHeading .communityWordmark + p{margin-top:8px}
+
+.newsWordmark{margin:18px 0 8px}
+
+.communityAvatar{
+  background:var(--surface2);border-color:var(--border);font-variant-numeric:tabular-nums
+}
+.communityAvatar[data-metal]{
+  background:linear-gradient(145deg,color-mix(in srgb,var(--community-metal) 27%,var(--surface2)),var(--surface2) 80%);
+  border-color:color-mix(in srgb,var(--community-metal) 58%,var(--border));
+  color:color-mix(in srgb,var(--community-metal) 33%,var(--text))
+}
+.communityAvatarFinishLabel{margin:0 0 -8px;font-size:13px;font-weight:650}
+.communityAvatarPicker{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.communityAvatarChoice{
+  display:grid;justify-items:center;gap:4px;min-height:60px;padding:5px 2px;
+  border:1px solid var(--border);border-radius:11px;background:var(--surface2);color:var(--text);
+  font:inherit;font-size:11px;cursor:pointer
+}
+.communityAvatarChoice[aria-pressed=true]{border-color:var(--gold)}
+.communityAvatarChoice .communityAvatar,.communityCommentByline .communityAvatar{width:26px;height:26px;font-size:9px}
+.communityCommentByline{display:flex;align-items:center;gap:6px}
+#communityReviewAlertsRow[hidden]{display:none}
+.communityProfileStats div{position:relative}
+.communityStatLink{border:0;background:none;padding:0;color:inherit;font:inherit;text-decoration:underline;text-underline-offset:3px}
+.communityStatLink::after{content:'';position:absolute;inset:0}
+.communityListDialog{width:min(90vw,420px);max-height:72vh;overflow:auto;box-sizing:border-box;border:1px solid var(--border);border-radius:18px;padding:18px;color:var(--text);background:var(--card,#19191c)}
+.communityListDialog::backdrop{background:#0009}
+.communityListDialog h3,.communityListEntry p{margin:0}
+.communityListEntry{display:flex;align-items:center;gap:10px;padding:12px 0;border-bottom:1px solid var(--border);overflow-wrap:anywhere}
+.communityListEntry small{color:var(--muted)}
+.communityBell{position:relative}
+.communityBell .communityUnread{position:absolute;right:-5px;top:0;background:var(--gold);color:#19130a;border-radius:12px;font:700 10px/16px system-ui;padding:0 4px;min-width:16px;text-align:center;box-sizing:border-box}
+.communityUnread[hidden],.communityListScroll [hidden]{display:none}
+.communityListDialog{padding:0;overflow:hidden;border-radius:20px;width:min(94vw,460px);background:var(--card,#19191c);box-shadow:0 18px 60px #0005}
+.communityListDialog>.communityProfileHead{margin:0;padding:10px 16px;background:linear-gradient(110deg,#bc86231a,transparent 70%);border-bottom:1px solid var(--border)}
+.communityListClose,.communityRowFollow{font:inherit;cursor:pointer}
+.communityListClose{width:40px;height:40px;border:0;background:transparent;color:var(--muted);font-size:24px}
+.communityListScroll{max-height:min(58dvh,520px);overflow-y:auto;overscroll-behavior:contain;padding:0 16px 8px}
+.communityListEntry{gap:9px;min-height:44px;padding:8px 0}
+.communityListEntry:last-child{border:0}
+.communityListEntry>.communityAvatar{width:32px;height:32px;flex:0 0 32px;font-size:12px}
+.communityListEntry>div{min-width:0;flex:1;display:grid;gap:3px}
+.communityListEntry .communityAuthor{text-align:start;padding:0;line-height:1.3;font-size:14px;overflow-wrap:anywhere}
+.communityListEntry small,.communityListEntry p{display:block;color:var(--muted);font-size:12px}
+.communityRowFollow{flex:none;border:1px solid var(--gold);border-radius:20px;background:var(--gold);color:#19130a;font-size:12px;font-weight:700;padding:8px 10px}
+.communityRowFollow[aria-pressed=true]{background:transparent;color:var(--muted);border-color:var(--border)}
+.communityListScroll .communityStatus:empty{display:none}
+.communityProfile > .communityProfileHead{flex-wrap:nowrap}
+.communityProfileIdentity{flex:1}
+.communityProfileIdentity .communityAvatar{flex-shrink:0}
+.communityProfileActions{display:flex;align-items:center;gap:10px;flex:none}
+
+.communityPhotoButton{display:block;width:100%;padding:0;border:0;border-radius:0;background:transparent;cursor:zoom-in}
+.communityPhotoDialog{box-sizing:border-box;width:min(100%,960px);max-width:100%;height:100dvh;max-height:100dvh;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);margin:auto;border:0;background:#101112;color:#fff}
+.communityPhotoDialog[open]{display:flex;flex-direction:column}
+.communityPhotoDialog::backdrop{background:#000d}
+.communityPhotoControls{display:flex;justify-content:flex-end;gap:8px;padding:8px 12px}
+.communityPhotoControls button{min-width:44px;min-height:44px}
+.communityPhotoViewport{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;touch-action:pan-x pan-y}
+.communityPhotoFrame{display:grid;place-items:center}
+.communityPhotoFrame .communityPhoto{width:100%;height:100%;max-height:none;aspect-ratio:auto;background:transparent}
+.communityBlockedRow{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 0}
+.communityBlockedRow strong{overflow-wrap:anywhere}
+#communityBlockedTab[hidden]{display:none}
+.communityCommentTime,.communityReplyContext{font-size:.82rem;color:var(--muted);overflow-wrap:anywhere}
+.communityReplies{margin-inline-start:12px;padding-inline-start:8px;border-inline-start:1px solid var(--border)}
+.communityReplies .communityReplies{margin-inline-start:0;padding-inline-start:0;border:0}
+.communityReplyContext{grid-column:1/-1}
+.communityReplyContext button{margin-inline-start:8px}
+.communityCommentByline{flex-wrap:wrap;gap:2px 6px}
+.communityCommentByline .communityAvatar{width:20px;height:20px}
+.communityCommentByline .communityCommentTime{font-size:11px}
+.communityCommentText{padding:2px 0}
+.communityCommentActions{display:flex;flex-wrap:wrap;gap:0 14px}
+.communityCommentActions .communityMoreComments{min-height:30px;padding:2px 0;color:var(--muted)}
+.communityMentionPicker{grid-column:1/-1;display:grid;justify-items:start}
+.communityMentionPicker:empty{display:none}
+.communityMentionLink{border:0;background:none;color:var(--gold);padding:0;font:inherit;text-decoration:underline}
+.communityMentionPicker .communityAuthor{color:var(--gold)}
+.communitySettingsCog{min-width:44px;min-height:44px;justify-content:center}
+.communityListScroll>.communitySecondary{margin-top:12px}
+.communitySettingsDialog .communityEditPill{margin-top:12px;border-radius:999px;padding-inline:18px;min-height:44px}
+.communityNotificationSection{margin-top:16px;padding-top:14px;border-top:1px solid var(--border)}
+.communityNotificationSection>h4{margin:0 0 4px;color:var(--text);font-size:1.125rem;font-weight:700}
+.communityAlertChoice{display:flex;align-items:center;justify-content:space-between;min-height:48px;border-bottom:1px solid var(--border)}
+.communityAlertChoice{cursor:pointer;gap:12px}
+.communityAlertChoice input[role=switch]{appearance:none;-webkit-appearance:none;box-sizing:border-box;flex:none;position:relative;width:44px;height:26px;margin:0;padding:0;border:1px solid var(--muted);border-radius:20px;background:var(--card);cursor:pointer}
+.communityAlertChoice input[role=switch]::before{content:'';position:absolute;left:3px;top:3px;width:18px;height:18px;border-radius:50%;background:var(--muted)}
+.communityAlertChoice input[role=switch]:checked{background:var(--gold);border-color:var(--gold)}
+.communityAlertChoice input[role=switch]:checked::before{transform:translateX(18px);background:#21190c}
+.communityAlertChoice input:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
+.communityAlertChoice input:disabled{opacity:.6}
+#communityDialog:has(.communityProfilePreview){border-radius:22px;background:linear-gradient(155deg,color-mix(in srgb,var(--gold) 8%,var(--surface)),var(--surface) 34%)}
+#communityDialog .communityAvatarChoice[aria-pressed=true]{background:color-mix(in srgb,var(--gold) 13%,var(--surface2));font-weight:700}
+.communityCommentBranch[data-alert-target]>.communityCommentRow{border-inline-start:2px solid var(--gold);padding-inline-start:8px}
+
+.communitySettingsDialog[open]{display:flex;flex-direction:column;max-height:min(78dvh,620px)}
+.communitySettingsDialog>.communityProfileHead{flex:none}
+.communitySettingsDialog>.communityListScroll{flex:1 1 auto;min-height:0;max-height:none;overflow-y:auto;touch-action:pan-y;-webkit-overflow-scrolling:touch;padding-bottom:max(16px,env(safe-area-inset-bottom))}
+.communitySettingsDialog .communityAlertChoice:first-child{font-weight:700}
+
+
+/* Collector Groups: use the same theme tokens as the Community feed. */
+#groupsPanel[hidden]{display:none}
+#groupsBody{display:grid;gap:12px;width:100%;max-width:560px;margin-inline:auto;min-width:0;color:var(--text)}
+#groupsBody>h3,#groupsBody>h4{margin:0;overflow-wrap:anywhere}
+#groupsBody>.communityEditPill{justify-self:start;border-radius:999px;min-height:44px}
+#groupsBody .communityFilters{display:flex;flex-wrap:wrap;gap:4px 8px;margin:0;padding-bottom:4px;min-width:0}
+#groupsBody .communityFilters>button{flex:1 1 88px;min-height:44px;padding-inline:6px;white-space:normal}
+#groupsBody :is(input[type=search],select,textarea){box-sizing:border-box;width:100%;min-width:0;min-height:44px;padding:10px 12px;border:1px solid var(--border);border-radius:12px;background:var(--surface2);color:var(--text);font:inherit;font-size:16px}
+#groupsBody .communityFilters>input{flex:1 1 160px;width:auto}
+#groupsBody .communityFilters>select{flex:1 1 130px;width:auto}
+#groupsBody .communityFeed{width:100%;min-width:0;gap:10px}
+#groupsBody .communityGroupCard .communityPostBody{display:grid;gap:10px}
+.communityGroupIdentity{display:flex;align-items:center;gap:10px;min-width:0}
+.communityGroupIdentity h3{margin:0;font-size:17px;color:var(--text);overflow-wrap:anywhere}
+.communityGroupIdentity .communityAvatar{width:42px;height:42px}
+.communityGroupMeta,.communityGroupActions{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.communityGroupActions>button{flex:1 1 110px;min-height:44px}
+#groupsBody .communityGroupCard p{margin:0;color:var(--muted);white-space:pre-wrap}
+#groupsBody .communityGroupMessage{display:grid;gap:6px;padding:12px 14px;border:1px solid var(--border);border-radius:16px;background:var(--surface)}
+#groupsBody .communityGroupMessage[data-own=true]{background:color-mix(in srgb,var(--gold) 9%,var(--surface));border-color:color-mix(in srgb,var(--gold) 28%,var(--border))}
+#groupsBody .communityGroupMessage>.communityAuthor{justify-self:start;text-align:start;overflow-wrap:anywhere;max-width:100%}
+#groupsBody .communityGroupMessage p{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
+#groupsBody .communityGroupMessage small{color:var(--muted);font-size:11px}
+#groupsBody .communityGroupMessage .communityProfileAction{justify-self:start}
+#groupsBody .communityGroupComposer{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:8px;padding:10px;border:1px solid var(--border);border-radius:16px;background:var(--surface)}
+#groupsBody .communityGroupComposer textarea{resize:vertical;min-height:64px;max-height:180px}
+#groupsBody .communityGroupComposer>.communityPrimary{min-height:44px;grid-column:2;grid-row:2}
+#groupsBody .communityGroupComposer>textarea{grid-column:1;grid-row:2}
+#groupsBody .communityGroupComposer>button:not(.communityPrimary){grid-column:1/-1;justify-self:start}
+#groupsBody .communityGroupComposer>[hidden]{display:none}
+#groupsBody .communityGroupComposer .communityMentionPicker{grid-column:1/-1;grid-row:3}
+#groupsBody .communityStatus:empty{display:none}
+#groupsBody :is(button,input,select,textarea,summary):focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+#groupsBody .communityProfileHead{min-width:0;padding:8px 10px;border:1px solid var(--border);border-radius:12px;background:var(--surface)}
+#groupsBody .communityProfileHead .communityAuthor{min-width:0;overflow-wrap:anywhere;text-align:start}
+
+
+/* Compact group messaging and four evenly aligned directory tabs. */
+#groupsBody .communityGroupTabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0}
+#groupsBody .communityGroupTabs>button{padding-inline:2px;min-width:0;font-size:clamp(11px,3.2vw,13px);white-space:nowrap}
+#groupsBody .communityChatHeader{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;align-items:center;gap:8px;padding:4px 0}
+#groupsBody .communityChatHeader h3{font-size:17px;line-height:1.25;text-align:center;margin:0;overflow-wrap:anywhere}
+#groupsBody .communityChatHeader button{padding:0;min-height:44px;font-size:22px}
+#groupsBody .communityChatThread{gap:8px;display:flex;flex-direction:column;align-items:flex-start}
+#groupsBody .communityChatThread .communityGroupMessage{width:fit-content;max-width:86%;min-width:0;box-sizing:border-box;gap:4px;padding:8px 11px;border-radius:16px 16px 16px 5px;background:var(--surface2)}
+#groupsBody .communityChatThread .communityGroupMessage[data-own=true]{align-self:flex-end;border-radius:16px 16px 5px 16px;background:color-mix(in srgb,var(--gold) 12%,var(--surface));border-color:color-mix(in srgb,var(--gold) 28%,var(--border))}
+#groupsBody .communityChatThread .communityGroupMessage>.communityAuthor{font-size:11px;padding:0;color:var(--muted);line-height:1.3}
+#groupsBody .communityChatThread .communityGroupMessage>p{font-size:14px;line-height:1.45;margin:0}
+.communityChatFooter{display:flex;align-items:center;justify-content:flex-end;gap:8px;min-width:0}
+#groupsBody .communityChatFooter small{margin-inline-end:auto;font-size:10px;white-space:normal}
+#groupsBody .communityChatFooter .communityProfileAction{font-size:16px;min-height:32px;min-width:32px;text-decoration:none}
+#groupsBody .communityChatFooter .communityPostOptions{margin:0}
+#groupsBody .communityChatFooter summary{width:32px;min-height:32px}
+#groupsBody .communityChatFooter:has(details[open]){flex-wrap:wrap}
+#groupsBody .communityChatQuote{display:block;text-align:start;overflow-wrap:anywhere;border:0;border-inline-start:2px solid var(--gold);border-radius:5px;padding:5px 7px;background:var(--surface);color:var(--muted);font:inherit;font-size:11px;line-height:1.35}
+#groupsBody .communityChatReplyBar{grid-column:1/-1;display:flex;align-items:center;gap:8px;border-inline-start:2px solid var(--gold);padding-inline-start:8px;font-size:12px;color:var(--muted)}
+#groupsBody .communityChatReplyBar[hidden]{display:none}
+#groupsBody .communityChatReplyBar span{flex:1;min-width:0;overflow-wrap:anywhere}
+#groupsBody .communityChatReplyBar button{min-height:32px;padding:2px 8px}
+#groupsBody .communityGroupComposer{padding:8px;border-radius:16px}
+#groupsBody .communityGroupComposer textarea{min-height:44px}
+
+#groupsBody .communityChatDay{align-self:center;max-width:100%;padding:5px 12px;margin:6px 0 2px;color:var(--muted);font-size:11px;font-weight:600;text-align:center;border-radius:999px;background:var(--surface2)}
+
+
+/* Group attachment layout: preserve the photo's natural aspect ratio. */
+#groupsBody .communityChatThread .communityGroupMessage:has(.communityGroupPhoto){width:min(86%,340px)}
+#groupsBody .communityGroupPhoto{display:block;width:100%;min-width:0;padding:0;border:0;border-radius:12px;overflow:hidden;background:var(--surface);cursor:zoom-in}
+#groupsBody .communityGroupPhoto img{display:block;width:100%;height:auto;max-height:280px;object-fit:contain}
+#groupsBody .communityGroupComposer:has(.communityChatAttach){grid-template-columns:36px minmax(0,1fr) auto}
+#groupsBody .communityGroupComposer:has(.communityChatAttach)>textarea{grid-column:2;grid-row:2}
+#groupsBody .communityGroupComposer:has(.communityChatAttach)>.communityPrimary{grid-column:3;grid-row:2}
+#groupsBody .communityChatAttach{grid-column:1;grid-row:2;display:grid;place-items:center;min-height:44px;min-width:36px;padding:0;border:0;background:transparent;color:var(--gold);font-size:25px;cursor:pointer}
+#groupsBody .communityChatAttachmentPreview{grid-column:1/-1;display:flex;align-items:center;gap:8px;padding:6px;border-radius:10px;background:var(--surface2)}
+#groupsBody .communityChatAttachmentPreview[hidden]{display:none}
+#groupsBody .communityChatAttachmentPreview img{width:64px;height:64px;object-fit:contain;border-radius:8px;background:var(--surface)}
+#groupsBody .communityChatAttachmentPreview span{flex:1;min-width:0;font-size:12px;color:var(--muted)}
+#groupsBody .communityChatAttachmentPreview button{min-height:44px;min-width:44px}
+
+/* Keep the chat input outside the independently scrolling message thread. */
+#groupsBody:has(>.communityChatViewport){display:flex;flex-direction:column;gap:8px;min-height:0}
+#groupsBody>.communityChatViewport{min-height:100px;height:clamp(100px,calc(100dvh - 370px),720px);overflow-y:auto;overscroll-behavior-y:contain;padding:4px 2px;scrollbar-width:thin}
+#groupsBody>.communityGroupComposer{flex-shrink:0;min-width:0}
+#groupsBody .communityGroupComposer>.communityChatAttach{grid-column:1;grid-row:2;justify-self:stretch}
+#groupsBody .communityGroupComposer textarea{resize:none;max-height:96px}
+#groupsBody .communityChatViewport .communityChatThread{min-width:0}
+#groupsBody .communityChatViewport>.communityChatThread>.communityGroupMessage{flex-shrink:0}
+
+
+/* Reported group pictures: deliberately revealed, proportionally scaled previews. */
+.communityGroupReviewPhoto{display:grid;gap:6px;min-width:0}
+.communityGroupReviewPhoto>small{color:var(--muted);font-size:11px;line-height:1.4}
+.communityGroupReviewPhotoButton{display:block;width:min(100%,320px);max-width:100%;padding:0;overflow:hidden;border:1px solid var(--border);border-radius:12px;background:var(--surface);cursor:zoom-in}
+.communityGroupReviewPhotoButton>img{display:block;width:100%;height:auto;max-height:260px;object-fit:contain}
+.communityGroupReviewPhoto>button.communityProfileAction{justify-self:start;min-height:44px}
+.communityGroupReviewPhotoButton:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+
+/* Compact conversation chrome and full-size picture viewer, scoped to Groups. */
+#groupsPanel:has(.communityChatViewport)>.communityWordmark{display:none}
+#groupsBody:has(>.communityChatViewport){gap:5px}
+#groupsBody .communityChatHeader{padding:0;gap:4px;grid-template-columns:40px minmax(0,1fr) 40px}
+#groupsBody .communityChatHeader h3{font-size:15px}
+#groupsBody .communityChatHeader button{min-height:40px;font-size:19px}
+#groupsBody>.communityChatViewport{height:clamp(100px,calc(100dvh - 285px),800px)}
+#groupsBody .communityGroupComposer{padding:4px;gap:4px;align-items:center;border-radius:14px}
+#groupsBody .communityGroupComposer textarea{height:44px;min-height:44px;padding:9px 10px;font-size:16px}
+#groupsBody .communityChatFooter .communityProfileAction svg{width:18px;height:18px;display:block}
+.communityGroupPhotoDialog .communityPhotoFrame{min-width:100%;min-height:100%;box-sizing:border-box}
+.communityGroupPhotoDialog .communityPhotoFrame img{display:block;width:100%;height:100%;object-fit:contain;max-width:none;max-height:none}
+.communityGroupPhotoDialog .communityPhotoViewport{touch-action:none}
+.communityInviteSuggestions{display:grid;gap:4px;max-height:220px;overflow-y:auto}
+.communityInviteSuggestions .communityPersonResult{width:100%;text-align:start;min-height:44px}
+
+/* Compact invitation and chat controls. */
+#groupsBody .communityInviteTabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;padding:3px;border:1px solid var(--border);border-radius:12px;background:var(--surface2)}
+#groupsBody .communityInviteTabs>button{min-height:44px;padding:6px;border:0;border-radius:9px;background:transparent;color:var(--muted);font-size:13px;font-weight:600}
+#groupsBody .communityInviteTabs>button[aria-pressed=true]{background:var(--surface);color:var(--text);box-shadow:inset 0 -2px var(--gold)}
+#groupsBody .communityGroupIdentity>strong{flex:1;min-width:0;overflow-wrap:anywhere}
+.communityInviteSuggestions .communityPersonResult{display:flex;align-items:center;gap:8px;padding:7px 10px;border:1px solid var(--border);border-radius:10px;background:var(--surface2);color:var(--text)}
+.communityInviteSuggestions .communityPersonResult .communityAvatar{width:32px;height:32px;flex-shrink:0}
+#groupsBody .communityGroupComposer:has(.communityChatAttach){grid-template-columns:44px minmax(0,1fr) 44px;gap:3px;padding:3px}
+#groupsBody .communityGroupComposer>.communityChatSend{display:grid;place-items:center;width:44px;height:44px;min-height:44px;padding:0;border-radius:50%;background:#ecc17b;color:#2e1c08}
+#groupsBody .communityChatSend svg{display:block;width:21px;height:21px;pointer-events:none}
+#groupsBody .communityChatAttachmentPreview img{width:48px;height:48px}
+
+/* Bound group conversations to the visible screen; reserve the floating dock. */
+#newsScreen.show:has(#groupsPanel:not([hidden]) .communityChatViewport){
+ display:flex!important;flex-direction:column;box-sizing:border-box!important;
+ top:var(--collector-chat-top,0px)!important;bottom:auto!important;
+ height:var(--collector-chat-height,100dvh)!important;min-height:0!important;
+ max-height:var(--collector-chat-height,100dvh)!important;
+ padding-bottom:calc(88px + env(safe-area-inset-bottom,0px))!important;
+ overflow:hidden!important;
+}
+#newsScreen.show:has(#groupsPanel:not([hidden]) .communityChatViewport)>.newsHeader{flex:0 0 auto;position:relative!important}
+#newsScreen.show:has(#groupsPanel:not([hidden]) .communityChatViewport)>.newsBody{
+ display:flex!important;flex-direction:column;flex:1 1 0;min-height:0!important;
+ height:auto!important;overflow:hidden!important;padding:6px 14px 5px!important;
+}
+#newsScreen.show:has(#groupsPanel:not([hidden]) .communityChatViewport)>.newsBody>.communityTabs{display:none!important}
+#groupsPanel:not([hidden]):has(.communityChatViewport){display:flex;flex-direction:column;flex:1 1 0;min-height:0;overflow:hidden}
+#groupsBody:has(>.communityChatViewport){display:flex;flex-direction:column;flex:1 1 0;min-height:0;overflow:hidden;gap:4px}
+#groupsBody:has(>.communityChatViewport)>.communityChatHeader{flex:0 0 auto}
+#groupsBody:has(>.communityChatViewport)>.communityChatViewport{flex:1 1 0;height:auto!important;min-height:0!important;max-height:none;overflow-y:auto;overscroll-behavior:contain}
+#groupsBody:has(>.communityChatViewport)>.communityStatus{flex:0 0 auto;margin:0;font-size:12px}
+#groupsBody:has(>.communityChatViewport)>.communityStatus:empty{display:none}
+#groupsBody:has(>.communityChatViewport)>.communityGroupComposer{flex:0 0 auto;min-width:0;margin:0}
+html.collectorChatKeyboard:has(#newsScreen.show #groupsPanel:not([hidden]) .communityChatViewport) .nav{display:none!important}
+html.collectorChatKeyboard #newsScreen.show:has(#groupsPanel:not([hidden]) .communityChatViewport){padding-bottom:4px!important}
+#groupsBody .communityCreateInvite{align-self:start;width:fit-content;min-height:40px;padding:7px 13px;border-radius:999px;font-size:13px;margin:3px 0}
+
+/* Keep scroll anchoring under the conversation controller, not the browser. */
+#groupsBody .communityChatViewport{overflow-anchor:none;scroll-behavior:auto!important}
+#groupsBody .communityChatAttach{display:grid;place-items:center;box-sizing:border-box;align-self:center;justify-self:center;line-height:1;padding:0;margin:0}
+#groupsBody .communityChatAttach svg{display:block;width:24px;height:24px;margin:0;pointer-events:none}
+
+/* Keep the underlying app covered throughout native keyboard animations. */
+html.collectorChatActive body{background:var(--page)}
+html.collectorChatActive body:has(#newsScreen.show #groupsPanel:not([hidden]) .communityChatViewport)::before{
+ content:"";position:fixed;inset:-100vh -100vw;background:var(--page);z-index:35;pointer-events:none;
+}
+#newsScreen.show:has(#groupsPanel:not([hidden]) .communityChatViewport){top:var(--collector-chat-top,0px)!important;background:var(--page)!important;overscroll-behavior:none;overflow:clip!important}
+#groupsBody .communityGroupComposer:has(.communityChatAttach){grid-template-columns:44px minmax(0,1fr) 44px}
+#groupsBody .communityGroupComposer:has(.communityChatAttach)>.communityChatAttach{
+ grid-column:1!important;grid-row:2!important;place-self:center!important;
+ display:flex!important;align-items:center!important;justify-content:center!important;
+ box-sizing:border-box!important;width:44px!important;height:44px!important;
+ min-width:44px!important;min-height:44px!important;padding:0!important;margin:0!important;
+ border:0!important;line-height:1!important;transform:none!important;
+}
+#groupsBody .communityGroupComposer>.communityChatAttach>svg{
+ display:block!important;flex:0 0 24px;width:24px!important;height:24px!important;
+ padding:0!important;margin:0!important;transform:none!important;
+}
+
+/* Group profile and compact member management. */
+.communityGroupInfo{display:grid;gap:12px;min-width:0}
+.communityGroupInfo .communityGroupInfoBack{justify-self:start;width:auto;min-height:40px;padding:6px 12px;border-radius:10px;font-size:13px}
+.communityGroupInfoHero{display:grid;grid-template-columns:52px minmax(0,1fr);align-items:center;gap:10px;padding:14px;border:1px solid var(--border);border-radius:18px;background:linear-gradient(135deg,color-mix(in srgb,var(--gold) 9%,var(--surface)),var(--surface))}
+.communityGroupInfoHero>.communityAvatar{width:52px;height:52px}
+.communityGroupInfoIdentity{min-width:0}
+.communityGroupInfoIdentity h3{margin:0 0 5px;font-size:18px;overflow-wrap:anywhere}
+.communityGroupInfoBio{grid-column:1/-1;margin:0;color:var(--muted);font-size:13px;line-height:1.45;overflow-wrap:anywhere}
+.communityGroupInfoActions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.communityGroupInfoActions>button,.communityGroupDanger>button{display:flex;align-items:center;justify-content:flex-start;gap:8px;min-height:44px;padding:9px 12px;border-radius:12px;font-size:13px;text-align:left}
+.communityGroupInfoActions svg,.communityGroupDanger svg{width:18px;height:18px;flex:0 0 18px}
+.communityGroupMemberSection{display:grid;gap:8px;min-width:0}
+.communityGroupMemberSection h4{margin:4px 0;font-size:15px}
+.communityGroupMemberList{display:grid;gap:6px;min-width:0}
+.communityGroupMemberRow{display:flex;align-items:center;gap:4px;min-width:0;padding:4px 8px;border:1px solid var(--border);border-radius:12px;background:var(--surface)}
+.communityGroupMemberRow .communityGroupMemberLink{display:flex!important;flex-direction:row!important;align-items:center;justify-content:flex-start;gap:8px;min-width:0;flex:1;padding:4px 0;text-align:left;min-height:44px}
+.communityGroupMemberLink>.communityAvatar{width:32px;height:32px;flex:0 0 32px}
+.communityGroupMemberLink>strong{flex:1;min-width:0;overflow-wrap:anywhere;font-size:13px}
+.communityGroupMemberRole{font-size:11px;color:var(--muted);flex-shrink:0}
+.communityGroupMemberRole[data-role=owner],.communityGroupMemberRole[data-role=leader]{color:var(--gold)}
+.communityGroupMemberRow>.communityPostOptions{flex-shrink:0;margin:0}
+.communityGroupDanger{display:grid;gap:8px;padding-top:10px;border-top:1px solid var(--border)}
+.communityGroupDanger[hidden]{display:none}
+.communityGroupDanger>button{color:var(--text);background:var(--surface2)}
+.communityGroupDanger>button:has(svg path[d^="M4 7"]){color:#d85e60;border-color:color-mix(in srgb,#d85e60 45%,var(--border))}
+.communityGroupDanger small{color:var(--muted);font-size:11px;line-height:1.4}
+
+/* Reuse Community resource and moderation controls on the Groups landing page. */
+#groupsBody .communityResources{margin:0;align-items:center}
+#groupsBody .communityGroupsToolbar{display:flex;flex-direction:row;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin:0}
+#groupsBody .communityGroupsToolbar>button{width:auto;min-height:40px;margin:0;font-size:13px}
+#groupsBody .communityGroupsToolbar>button[hidden]{display:none!important}
+
+/* Mirror Community's compact description, support links and inline review action. */
+#groupsBody .communityGroupsIntro{display:grid;gap:8px;min-width:0}
+#groupsBody .communityGroupsIntro>p{margin:0;color:var(--muted);font-size:13px;line-height:1.45}
+#groupsBody .communityGroupsIntro .communityResources{display:flex;flex-wrap:wrap;gap:6px 14px;margin:0}
+#groupsBody .communityGroupsToolbar{justify-content:flex-start;gap:10px 14px}
+#groupsBody .communityGroupsToolbar>button:not(.communityPrimary){background:transparent;border:0;box-shadow:none;padding:0;color:var(--text);text-decoration:underline;text-underline-offset:3px;font-weight:500}
+
+/* Compact group discovery cards, using the existing theme palette. */
+#groupsBody .communityGroupListing{overflow:hidden;--group-accent:var(--gold)}
+#groupsBody .communityGroupListing[data-finish=silver]{--group-accent:#9ca5b5}
+#groupsBody .communityGroupListing[data-finish=platinum]{--group-accent:#a8b8c0}
+#groupsBody .communityGroupListing[data-finish=palladium]{--group-accent:#a2a8c5}
+#groupsBody .communityGroupListing[data-finish=copper]{--group-accent:#bc784e}
+#groupsBody .communityGroupListing>.communityPostBody{padding:0;gap:0}
+#groupsBody .communityGroupListing .communityGroupIdentity{padding:12px;gap:10px;flex-wrap:nowrap;background:linear-gradient(120deg,color-mix(in srgb,var(--group-accent) 10%,var(--surface)),var(--surface));border-bottom:1px solid var(--border)}
+#groupsBody .communityGroupListingTitle{flex:1;min-width:0}
+#groupsBody .communityGroupListingTitle h3{font-size:15px;line-height:1.3;margin:0 0 4px;overflow-wrap:anywhere}
+#groupsBody .communityGroupListingPrivacy{display:flex;align-items:center;gap:5px;color:var(--muted);font-size:11px;line-height:1.4}
+#groupsBody .communityGroupListingPrivacy svg{width:13px;height:13px;flex:0 0 13px}
+#groupsBody .communityGroupListing .communityGroupMemberRole{align-self:center;font-size:11px}
+#groupsBody .communityGroupListing .communityGroupIdentity>.communityAvatar{flex:0 0 42px}
+#groupsBody .communityGroupListing>.communityPostBody>p{margin:0;padding:9px 12px 0;font-size:13px;line-height:1.4;color:var(--muted);overflow-wrap:anywhere}
+#groupsBody .communityGroupListing .communityGroupActions{display:flex;gap:6px;padding:10px 12px 12px}
+#groupsBody .communityGroupListing .communityGroupActions>button{min-height:44px;flex:1;font-size:13px}
+#groupsBody .communityGroupListing .communityGroupActions>.communityGroupListingInfo{flex:0 0 44px;width:44px;min-width:44px;padding:0;font-size:22px;display:grid;place-items:center}
+
+/* Shared metallic accents across Community posts and Groups listings. */
+#communityPanel .communityPostHead{--post-accent:var(--gold);background:linear-gradient(120deg,color-mix(in srgb,var(--post-accent) 10%,var(--surface)),var(--surface))}
+#communityPanel .communityPostHead:has(.communityPostCategory[data-metal="silver"]),
+#communityPanel .communityDiscussion .communityPostHead:has(.communityAvatar[data-metal="silver"]){--post-accent:#9ca5b5}
+#communityPanel .communityPostHead:has(.communityPostCategory[data-metal="platinum"]),
+#communityPanel .communityDiscussion .communityPostHead:has(.communityAvatar[data-metal="platinum"]){--post-accent:#a8b8c0}
+#communityPanel .communityPostHead:has(.communityPostCategory[data-metal="palladium"]),
+#communityPanel .communityDiscussion .communityPostHead:has(.communityAvatar[data-metal="palladium"]){--post-accent:#a2a8c5}
+#communityPanel .communityPostHead:has(.communityPostCategory[data-metal="copper"]),
+#communityPanel .communityDiscussion .communityPostHead:has(.communityAvatar[data-metal="copper"]){--post-accent:#bc784e}
+
+/* Keep native input focus from scrolling the outer page; only the message list scrolls. */
+html.collectorChatActive,html.collectorChatActive body{overflow:hidden!important;overscroll-behavior:none}
+#groupsBody:has(>.communityChatViewport),#groupsPanel:not([hidden]):has(.communityChatViewport),#newsScreen.show:has(#groupsPanel:not([hidden]) .communityChatViewport)>.newsBody{overflow:clip!important}
+#groupsBody .communityGroupComposer textarea{font-size:16px;scroll-margin:0}

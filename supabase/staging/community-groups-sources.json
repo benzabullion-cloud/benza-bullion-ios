@@ -1,0 +1,78 @@
+[
+  {
+    "path": "supabase/migrations/20261125162000_community_avatars_and_review_alerts.sql",
+    "sha256": "12b52d69b5da86c5e087840c4b0062ab0bcc8016ec5f51c6b0969eebf2ecd324"
+  },
+  {
+    "path": "supabase/migrations/20261125180000_community_activity.sql",
+    "sha256": "7b24629dffa10b9145be1fda6d5831ff7ab70313aed0c58343992eba08e5a80d"
+  },
+  {
+    "path": "supabase/migrations/20261125194048_community_review_reminders.sql",
+    "sha256": "45f632a90361186390d0086b7aafba2e109167d040432b1ea7e017208a374dbf"
+  },
+  {
+    "path": "supabase/migrations/20261125235000_filter_community_public_text.sql",
+    "sha256": "ef1405b2823eb9d564600856e38b40b8baf8d9d753e38ba1cc43a26c7279ce02"
+  },
+  {
+    "path": "supabase/migrations/20261126010000_community_unblock_and_repeat_flags.sql",
+    "sha256": "e2ad9d79897731bb018bdd66a47c6a553476f3f0462a528d80acd944db030fe0"
+  },
+  {
+    "path": "supabase/migrations/20261126153000_community_repeat_post_reports.sql",
+    "sha256": "2326346312f890f4e22c4095636922729fcd45aa469db7fe08a221e41163c2bf"
+  },
+  {
+    "path": "supabase/migrations/20261127060000_community_comment_replies.sql",
+    "sha256": "af868e80faad1164b4d7ee591ff587be20e5195d5898f14825a632136ddfb97b"
+  },
+  {
+    "path": "supabase/migrations/20261127133000_preserve_removed_comment_threads.sql",
+    "sha256": "f29adbb12abe20e78380db9bb76e0734abacc4d66725e4461fcbd6443dee0423"
+  },
+  {
+    "path": "supabase/migrations/20261127140000_community_mentions.sql",
+    "sha256": "1b94ca468268ba52720967b5a9b8332c36e0654c48dd0a2de1b13b33ce6e3ec7"
+  },
+  {
+    "path": "supabase/migrations/20261127150000_community_activity_alerts.sql",
+    "sha256": "80eea6c78987bc17f42dfe01ec112e2ad0284d5c908f39b30cb89aff592e0701"
+  },
+  {
+    "path": "supabase/migrations/20261127151500_community_social_push.sql",
+    "sha256": "0009612bbbe31b96a47a9786fda27b9d37b643003680e78c05d0f74dc2621d17"
+  },
+  {
+    "path": "supabase/migrations/20261201090100_collector_groups.sql",
+    "sha256": "1a09be792b5b9fb9a7086d982c5258781a5af1c96efc2a371baaab7080f0d19b"
+  },
+  {
+    "path": "supabase/migrations/20261201090200_group_actions.sql",
+    "sha256": "d9dd908cce8e02220609333bacedddeca446034506acb5c15030ed97a0d60c67"
+  },
+  {
+    "path": "supabase/migrations/20261201090300_group_owner_departure.sql",
+    "sha256": "539fd6b4d7537b6de157b83b2b92e67c44abdc00a27773a54561f256c7665f28"
+  },
+  {
+    "path": "supabase/migrations/20261201090400_group_reports_and_activity.sql",
+    "sha256": "01657ec96e108be5b0107c1c062e22a9d8db3b2ce606d3d2fa695707189b1d50"
+  },
+  {
+    "path": "supabase/migrations/20261201090500_group_notifications.sql",
+    "sha256": "ececa818eb18b34aff699564332a6febe5d2edeea31b895e7df4d9d1f51191d1"
+  },
+  {
+    "path": "supabase/migrations/20261201090600_group_mention_picker.sql",
+    "sha256": "b26205ccf769185d019cf7af9b17fc2de45ff9b7547ebcf233a35597e6b1314c"
+  },
+  {
+    "path": "supabase/migrations/20261201171044_group_photo_attachments.sql",
+    "sha256": "5094dd26f0d99d47cc8a95d3b376043a1fcd6d0464467d31572a6e1bebf22517"
+  },
+  {
+    "path": "supabase/migrations/20261201195458_group_invitation_management.sql",
+    "sha256": "53eae70f7e47ebfd4a3f6d534b937263cd07b4a61f97afdfa086294f3ef6ea50"
+  }
+]

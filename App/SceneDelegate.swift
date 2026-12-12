@@ -1,4 +1,5 @@
 import UIKit
+import WebKit
 import MessageUI
 import AuthenticationServices
 import LocalAuthentication
@@ -75,11 +76,37 @@ final class BenzaNotificationsPlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "status", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "enable", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "disable", returnType: CAPPluginReturnPromise),
-        CAPPluginMethod(name: "test", returnType: CAPPluginReturnPromise)
+        CAPPluginMethod(name: "openSettings", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "test", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "consumeCommunityReviewTap", returnType: CAPPluginReturnPromise)
     ]
 
     private let tokenKey = "benza.apnsToken"
     private let errorKey = "benza.apnsRegistrationError"
+
+    private var reviewTapObserver: NSObjectProtocol?
+
+    override func load() {
+        reviewTapObserver = NotificationCenter.default.addObserver(
+            forName: AppDelegate.communityReviewTap, object: nil, queue: .main
+        ) { [weak self] _ in self?.notifyListeners("communityReviewTap", data: [:]) }
+    }
+
+    deinit {
+        if let reviewTapObserver { NotificationCenter.default.removeObserver(reviewTapObserver) }
+    }
+
+    @objc func consumeCommunityReviewTap(_ call: CAPPluginCall) {
+        DispatchQueue.main.async {
+            let defaults = UserDefaults.standard
+            let pending = defaults.bool(forKey: AppDelegate.communityReviewTapKey)
+            defaults.removeObject(forKey: AppDelegate.communityReviewTapKey)
+            let key = AppDelegate.communityReviewTapKey + ".route"
+            let route = defaults.string(forKey: key) ?? ""
+            defaults.removeObject(forKey: key)
+            call.resolve(["pending": pending, "route": route])
+        }
+    }
 
     private func permissionName(_ status: UNAuthorizationStatus) -> String {
         switch status {
@@ -136,6 +163,19 @@ final class BenzaNotificationsPlugin: CAPPlugin, CAPBridgedPlugin {
                 call.reject("Apple did not return a notification device token. Please try again.")
             } catch {
                 call.reject(error.localizedDescription)
+            }
+        }
+    }
+
+    @objc func openSettings(_ call: CAPPluginCall) {
+        DispatchQueue.main.async {
+            guard let url = URL(string: UIApplication.openNotificationSettingsURLString) else {
+                call.reject("Could not open notification settings.")
+                return
+            }
+            UIApplication.shared.open(url) { opened in
+                if opened { call.resolve() }
+                else { call.reject("Could not open notification settings.") }
             }
         }
     }
@@ -373,7 +413,10 @@ final class BenzaSmartCameraPlugin: CAPPlugin, CAPBridgedPlugin, UIImagePickerCo
 
                 let picker = UIImagePickerController()
                 picker.sourceType = source
-                if source == .camera { picker.cameraCaptureMode = .photo }
+                if source == .camera {
+                    picker.cameraCaptureMode = .photo
+                    picker.cameraOverlayView = self.makeCaptureGuide(in: presenter.view.bounds)
+                }
                 picker.allowsEditing = false
                 picker.delegate = self
                 self.activePicker = picker
@@ -381,6 +424,37 @@ final class BenzaSmartCameraPlugin: CAPPlugin, CAPBridgedPlugin, UIImagePickerCo
                 presenter.present(picker, animated: true)
             }
         }
+    }
+
+    private func makeCaptureGuide(in bounds: CGRect) -> UIView {
+        let overlay = UIView(frame: bounds)
+        overlay.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        overlay.isUserInteractionEnabled = false
+
+        let hint = UILabel()
+        hint.translatesAutoresizingMaskIntoConstraints = false
+        hint.text = "Fit the whole coin or bar in the frame. Tap the markings to focus, then tilt slightly if there’s glare."
+        hint.textColor = .white
+        hint.backgroundColor = UIColor.black.withAlphaComponent(0.78)
+        hint.layer.cornerRadius = 12
+        hint.clipsToBounds = true
+        hint.font = .preferredFont(forTextStyle: .footnote)
+        hint.adjustsFontForContentSizeCategory = true
+        hint.textAlignment = .center
+        hint.numberOfLines = 0
+        overlay.addSubview(hint)
+
+        let guide = overlay.safeAreaLayoutGuide
+        let preferredWidth = hint.widthAnchor.constraint(equalTo: guide.widthAnchor, constant: -48)
+        preferredWidth.priority = .defaultHigh
+        NSLayoutConstraint.activate([
+            hint.topAnchor.constraint(equalTo: guide.topAnchor, constant: 56),
+            hint.centerXAnchor.constraint(equalTo: guide.centerXAnchor),
+            hint.widthAnchor.constraint(lessThanOrEqualTo: guide.widthAnchor, constant: -48),
+            hint.widthAnchor.constraint(lessThanOrEqualToConstant: 340),
+            preferredWidth
+        ])
+        return overlay
     }
 
     @objc func refine(_ call: CAPPluginCall) {
@@ -425,6 +499,32 @@ final class BenzaSmartCameraPlugin: CAPPlugin, CAPBridgedPlugin, UIImagePickerCo
         dismissPicker(picker) {
             self.recognizeText(in: image, call: call, generation: generation)
         }
+    }
+
+    private func straightenedRectangle(in image: CIImage, context: CIContext) -> CGImage? {
+        let request = VNDetectRectanglesRequest()
+        request.maximumObservations = 1
+        request.minimumConfidence = 0.75
+        request.minimumAspectRatio = 0.25
+        request.minimumSize = 0.25
+        guard (try? VNImageRequestHandler(ciImage: image, options: [:]).perform([request])) != nil,
+              let rectangle = request.results?.first else { return nil }
+
+        let extent = image.extent
+        func pixel(_ point: CGPoint) -> CIVector {
+            CIVector(x: extent.minX + point.x * extent.width,
+                     y: extent.minY + point.y * extent.height)
+        }
+        let corrected = image.applyingFilter("CIPerspectiveCorrection", parameters: [
+            "inputTopLeft": pixel(rectangle.topLeft),
+            "inputTopRight": pixel(rectangle.topRight),
+            "inputBottomLeft": pixel(rectangle.bottomLeft),
+            "inputBottomRight": pixel(rectangle.bottomRight)
+        ])
+        let bounds = corrected.extent
+        guard !bounds.isEmpty, bounds.width.isFinite, bounds.height.isFinite,
+              bounds.width <= extent.width * 2, bounds.height <= extent.height * 2 else { return nil }
+        return context.createCGImage(corrected, from: bounds)
     }
 
     // Multiple bounded OCR passes recover rotated rim inscriptions and small dates.
@@ -506,12 +606,20 @@ final class BenzaSmartCameraPlugin: CAPPlugin, CAPBridgedPlugin, UIImagePickerCo
             appendPasses(rect: left, orientations: [.right])
             appendPasses(rect: right, orientations: [.left])
             passes.append(contentsOf: [(cgImage, .right, true), (cgImage, .left, true), (cgImage, .down, true)])
+            // Leave the established passes and their order intact. An optional
+            // rectangle crop runs only after those readings, within the same deadline.
             var found: [String: (String, Float)] = [:]
             var completed = 0
             var passReadings: [[String: Any]] = []
             var lastError: Error?
-            for (passIndex, pass) in passes.enumerated() {
-                let (photo, orientation, correction) = pass
+            for passIndex in 0..<(passes.count + (fast ? 0 : 2)) {
+                if passIndex >= passes.count {
+                    guard self.isCurrent(generation), Date().timeIntervalSince(started) < 12,
+                          let bar = self.straightenedRectangle(in: input, context: context) else { break }
+                    passes.append((bar, .up, false))
+                    passes.append((bar, .down, false))
+                }
+                let (photo, orientation, correction) = passes[passIndex]
                 if !self.isCurrent(generation) || (fast && completed >= 4) || (completed >= 4 && Date().timeIntervalSince(started) > 12) { break }
                 autoreleasepool {
                     let request = VNRecognizeTextRequest()
@@ -1061,7 +1169,7 @@ final class BenzaSocialAuthPlugin: CAPPlugin, CAPBridgedPlugin, ASWebAuthenticat
             guard self.enabled, self.session == nil,
                   let raw = call.getString("url"), let url = URL(string: raw),
                   let parts = URLComponents(url: url, resolvingAgainstBaseURL: false),
-                  parts.scheme == "https", parts.host == "wblibufurkquqgcavzim.supabase.co",
+                  parts.scheme == "https", let host = BenzaBackend.oauthHost, parts.host == host,
                   parts.port == nil, parts.user == nil, parts.password == nil,
                   parts.path == "/auth/v1/authorize", parts.fragment == nil,
                   let query = parts.queryItems,
@@ -1329,16 +1437,45 @@ final class BenzaAppPlugin: CAPPlugin, CAPBridgedPlugin, MFMailComposeViewContro
     }
 }
 
+private enum BenzaBackend {
+    static let environment: String? = {
+        guard let url = Bundle.main.url(forResource: "benza-backend-environment", withExtension: "txt", subdirectory: "public")
+        else { return nil }
+        return try? String(contentsOf: url, encoding: .utf8)
+    }()
+
+    static var oauthHost: String? {
+        switch environment {
+        case "production": return "wblibufurkquqgcavzim.supabase.co"
+        case "staging": return "ntyxwzjbirqlhopjhnni.supabase.co"
+        default: return nil
+        }
+    }
+}
+
 final class BenzaBridgeViewController: CAPBridgeViewController {
+    override func webViewConfiguration(for instanceConfiguration: InstanceConfiguration) -> WKWebViewConfiguration {
+        let configuration = super.webViewConfiguration(for: instanceConfiguration)
+        if BenzaBackend.environment == "staging" {
+            // TestFlight shares the App Store bundle identifier. Keep its cookies and local data separate.
+            let stagingStore = UUID(uuid: (0x6d, 0x14, 0x82, 0x52, 0x4d, 0x68, 0x49, 0x41,
+                                           0x8f, 0x68, 0xe3, 0x13, 0x05, 0x7a, 0xdf, 0xb7))
+            configuration.websiteDataStore = WKWebsiteDataStore(forIdentifier: stagingStore)
+        }
+        return configuration
+    }
+
     override func capacitorDidLoad() {
         super.capacitorDidLoad()
         bridge?.registerPluginInstance(BenzaAppPlugin())
         bridge?.registerPluginInstance(BenzaReviewsPlugin())
         bridge?.registerPluginInstance(BenzaSocialAuthPlugin())
-        bridge?.registerPluginInstance(BenzaSavedLoginPlugin())
-        bridge?.registerPluginInstance(BenzaStoreKitPlugin())
         bridge?.registerPluginInstance(BenzaExportPlugin())
-        bridge?.registerPluginInstance(BenzaNotificationsPlugin())
+        if BenzaBackend.environment == "production" {
+            bridge?.registerPluginInstance(BenzaSavedLoginPlugin())
+            bridge?.registerPluginInstance(BenzaStoreKitPlugin())
+            bridge?.registerPluginInstance(BenzaNotificationsPlugin())
+        }
         bridge?.registerPluginInstance(BenzaSmartCameraPlugin())
     }
 }
@@ -1347,6 +1484,9 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     var window: UIWindow?
 
     func scene(_ scene: UIScene, willConnectTo session: UISceneSession, options connectionOptions: UIScene.ConnectionOptions) {
+        if let response = connectionOptions.notificationResponse {
+            AppDelegate.handleCommunityReviewTap(response)
+        }
         guard let windowScene = scene as? UIWindowScene else { return }
 
         window = UIWindow(windowScene: windowScene)

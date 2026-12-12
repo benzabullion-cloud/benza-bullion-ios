@@ -1,0 +1,98 @@
+name: Community Groups regression
+on:
+  push:
+    branches:
+      - feature/community-groups
+    paths:
+      - 'App/SceneDelegate.swift'
+      - 'App.xcodeproj/project.pbxproj'
+      - 'scripts/configure-app-backend.py'
+      - 'tests/backend-environment.py'
+      - 'tests/staging-restore.cjs'
+      - 'supabase/staging/**'
+      - 'App/public/community.js'
+      - 'App/public/community.css'
+      - 'App/public/index.html'
+      - 'supabase/migrations/**'
+      - 'supabase/tests/group_*.sql'
+      - 'supabase/functions/benza-price-alerts/**'
+      - 'tests/groups-database.cjs'
+      - 'tests/notification-pricing.cjs'
+      - 'tests/group-invite-migration.sql'
+      - 'supabase/functions/benza-delete-account/**'
+      - 'tests/community-database.cjs'
+      - '.github/workflows/community-groups.yml'
+  pull_request:
+    paths:
+      - 'App/SceneDelegate.swift'
+      - 'App.xcodeproj/project.pbxproj'
+      - 'scripts/configure-app-backend.py'
+      - 'tests/backend-environment.py'
+      - 'tests/staging-restore.cjs'
+      - 'supabase/staging/**'
+      - 'App/public/community.js'
+      - 'App/public/community.css'
+      - 'App/public/index.html'
+      - 'supabase/migrations/**'
+      - 'supabase/tests/group_*.sql'
+      - 'supabase/functions/benza-price-alerts/**'
+      - 'tests/groups-database.cjs'
+      - 'tests/notification-pricing.cjs'
+      - 'tests/group-invite-migration.sql'
+      - 'supabase/functions/benza-delete-account/**'
+      - 'tests/community-database.cjs'
+      - '.github/workflows/community-groups.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  groups:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Verify TestFlight and App Store backend selection
+        run: python3 tests/backend-environment.py
+      - name: Check JavaScript syntax
+        run: |
+          node --check App/public/community.js
+          node --check tests/groups-database.cjs
+      - name: Install isolated PostgreSQL test runtime
+        run: npm install --no-save --ignore-scripts @electric-sql/pglite@0.5.8
+      - name: Restore an isolated synthetic portfolio backup
+        run: node tests/staging-restore.cjs
+      - name: Verify existing Community
+        run: node tests/community-database.cjs
+      - name: Verify Groups schema and behavior
+        if: ${{ !cancelled() }}
+        run: node tests/groups-database.cjs
+      - name: Verify notification quote handling
+        if: ${{ !cancelled() }}
+        run: node tests/notification-pricing.cjs
+      - name: Typecheck notification worker
+        if: ${{ !cancelled() }}
+        run: npx --yes deno@2.5.6 check supabase/functions/benza-price-alerts/index.ts
+      - name: Typecheck account deletion worker
+        if: ${{ !cancelled() }}
+        run: npx --yes deno@2.5.6 check supabase/functions/benza-delete-account/index.ts
+      - name: Generate versioned group invitation migration
+        if: ${{ success() }}
+        shell: bash
+        run: |
+          npx --yes supabase@2.72.7 migration new group_invitation_management
+          target=$(find supabase/migrations -maxdepth 1 -name '*_group_invitation_management.sql' -print -quit)
+          test -n "$target"
+          cp tests/group-invite-migration.sql "$target"
+          mkdir -p generated-migration
+          cp "$target" generated-migration/
+      - uses: actions/upload-artifact@v4
+        if: ${{ success() }}
+        with:
+          name: group-invite-migration
+          path: generated-migration/*.sql
+          if-no-files-found: error
