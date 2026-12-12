@@ -1175,7 +1175,7 @@ final class BenzaSocialAuthPlugin: CAPPlugin, CAPBridgedPlugin, ASWebAuthenticat
                   let query = parts.queryItems,
                   query.filter({ $0.name == "redirect_to" }).map(\.value) == [callback],
                   query.filter({ $0.name == "provider" }).count == 1,
-                  ["apple", "google"].contains(query.first(where: { $0.name == "provider" })?.value ?? ""),
+                  ["apple", "google", "custom:yahoo"].contains(query.first(where: { $0.name == "provider" })?.value ?? ""),
                   let window = self.bridge?.viewController?.viewIfLoaded?.window else {
                 call.reject("Could not start provider sign-in.")
                 return
