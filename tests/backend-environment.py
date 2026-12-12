@@ -5,6 +5,7 @@ import unittest
 
 config = runpy.run_path("scripts/configure-app-backend.py")
 source = Path("App/public/index.html").read_text(encoding="utf-8")
+confirmation = Path("App/public/verify-email.html").read_text(encoding="utf-8")
 groups = {"CI_WORKFLOW": "Groups Internal TestFlight", "CI_BRANCH": "feature/community-groups"}
 
 
@@ -13,17 +14,22 @@ class BackendEnvironmentTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp:
             index = Path(temp) / "index.html"
             index.write_text(source, encoding="utf-8")
+            page = index.with_name("verify-email.html")
+            page.write_text(confirmation, encoding="utf-8")
             mode = config["configure"](index, env)
             self.assertEqual(config["verify"](index, env), mode)
             self.assertEqual((index.parent / "benza-backend-environment.txt").read_text(), mode)
-            return mode, index.read_text(encoding="utf-8")
+            return mode, index.read_text(encoding="utf-8"), page.read_text(encoding="utf-8")
 
     def test_public_build_preserves_web_client(self):
-        self.assertEqual(self.bundle({"CI_WORKFLOW": "App Store", "CI_BRANCH": "main"}), ("production", source))
+        self.assertEqual(self.bundle({"CI_WORKFLOW": "App Store", "CI_BRANCH": "main"}), ("production", source, confirmation))
 
     def test_internal_build_uses_staging_host_key_and_verifier(self):
-        mode, index = self.bundle(groups)
+        mode, index, page = self.bundle({**groups, "CI_BRANCH": "review/ios-1.1.1-candidate"})
         self.assertEqual(mode, "staging")
+        self.assertNotIn(config["PRODUCTION"], page)
+        self.assertEqual(page.count(config["STAGING_KEY"]), 2)
+        self.assertNotIn("emailRedirectTo:'https://benzabullion.com/verify-email.html'", index)
         self.assertNotIn(config["PRODUCTION"], index)
         self.assertIn(config["STAGING_KEY"], index)
         self.assertNotIn("benza-storekit-verifier.vercel.app", index)
@@ -42,6 +48,7 @@ class BackendEnvironmentTests(unittest.TestCase):
             {**groups, "BENZA_BACKEND_ENVIRONMENT": "production"},
             {**groups, "CI_BRANCH": "main"},
             {"CI_WORKFLOW": "App Store", "CI_BRANCH": "feature/community-groups"},
+            {"CI_WORKFLOW": "App Store", "CI_BRANCH": "review/ios-1.1.1-candidate"},
             {"CI_WORKFLOW": "App Store", "BENZA_BACKEND_ENVIRONMENT": "staging"},
         ):
             with self.subTest(env=env), self.assertRaises(ValueError):
