@@ -584,3 +584,7 @@ html.collectorChatActive body:has(#newsScreen.show #groupsPanel:not([hidden]) .c
 html.collectorChatActive,html.collectorChatActive body{overflow:hidden!important;overscroll-behavior:none}
 #groupsBody:has(>.communityChatViewport),#groupsPanel:not([hidden]):has(.communityChatViewport),#newsScreen.show:has(#groupsPanel:not([hidden]) .communityChatViewport)>.newsBody{overflow:clip!important}
 #groupsBody .communityGroupComposer textarea{font-size:16px;scroll-margin:0}
+
+.communityAvatar>img{display:block;width:100%;height:100%;object-fit:cover;border-radius:inherit}
+.communityGroupMessage>.communityAuthor{display:inline-flex;align-items:center;gap:6px}
+.communityGroupMessage>.communityAuthor>.communityAvatar{width:24px;height:24px;font-size:9px;flex-shrink:0}

@@ -50,6 +50,7 @@ function communityReactionButton(path, count, action) {
 function openBullionNewsSection(section) {
   const community = section === 'community' || section === 'review';
   const groups = section === 'groups';
+  if (groups || community) recordBenzaActivity(groups ? 'groups' : 'community');
   communityNode('groupsPanel').hidden = !groups;
   communityNode('groupsTab').setAttribute('aria-pressed', groups);
   communityNode('communityPanel').hidden = !community;
@@ -420,7 +421,7 @@ async function loadBullionGallery(append = false, filterOnly = false) {
     let commentFlags = [];
     let groupReports = [];
     let query = supabaseClient.from('community_posts')
-      .select('id,author_id,metal,item_type,caption,photo_path,public_photo_path,status,created_at,published_at,review_reason,community_profiles(display_name,avatar_style,avatar_initials),community_likes(count),community_comments(count)');
+      .select('id,author_id,metal,item_type,caption,photo_path,public_photo_path,status,created_at,published_at,review_reason,community_profiles(id,display_name,avatar_style,avatar_initials),community_likes(count),community_comments(count)');
     if (view === 'mine') {
       query = query.eq('author_id', userId);
     } else if (view === 'review') {
@@ -429,7 +430,7 @@ async function loadBullionGallery(append = false, filterOnly = false) {
           .select('post_id,reason,community_posts!inner(status)').is('resolved_at', null)
           .eq('community_posts.status', 'approved').limit(100)),
         !append ? communityData(supabaseClient.from('community_comment_flags')
-          .select('id,comment_id,reason,community_comments!inner(id,body,community_profiles(display_name,avatar_style,avatar_initials),community_posts!inner(caption,status))')
+          .select('id,comment_id,reason,community_comments!inner(id,body,community_profiles(id,display_name,avatar_style,avatar_initials),community_posts!inner(caption,status))')
           .is('resolved_at', null).eq('community_comments.community_posts.status', 'approved')
           .order('created_at').limit(100)) : {data:[]}
       ]);
@@ -587,7 +588,7 @@ function renderCommunityProfilePostFilters(view, selected) {
 async function getBullionProfile(authorId, blockedIds) {
   const isOwner = currentUser?.id === authorId;
   const [profile, posts, followers, following, likes] = await Promise.all([
-    communityData(supabaseClient.from('community_profiles').select('display_name,bio,avatar_style,avatar_initials').eq('id', authorId).maybeSingle()),
+    communityData(supabaseClient.from('community_profiles').select('id,display_name,bio,avatar_style,avatar_initials').eq('id', authorId).maybeSingle()),
     communityData(supabaseClient.from('community_posts').select('id', {count:'exact', head:true})
       .eq('author_id', authorId).eq('status', 'approved')),
     communityData(filterCommunityBlockedCollectors(supabaseClient.from('community_follows').select('follower_id', {count:'exact', head:true}).eq('followed_id', authorId), 'follower_id', blockedIds)),
@@ -648,16 +649,56 @@ async function getBullionProfile(authorId, blockedIds) {
   return card;
 }
 
+const communityAvatarPhotoUrls = new Map();
+let avatarPhotoCapability;
+function communityAvatarPhotosAvailable() {
+  if (!supabaseClient || !currentUser?.id || currentUser.is_anonymous) return Promise.resolve(false);
+  if (!avatarPhotoCapability) {
+    avatarPhotoCapability = Promise.resolve(supabaseClient.rpc('benza_profile_photos_enabled'))
+      .then(({data, error}) => !error && data === true).catch(() => false);
+  }
+  return avatarPhotoCapability;
+}
+
+function communityAvatarPhotoUrl(viewer, id) {
+  const key = viewer + ':' + id;
+  const cached = communityAvatarPhotoUrls.get(key);
+  if (cached?.expires > Date.now()) return cached.url;
+  if (communityAvatarPhotoUrls.size >= 250) communityAvatarPhotoUrls.clear();
+  const url = communityAvatarPhotosAvailable().then(async enabled => {
+    if (!enabled || currentUser?.id !== viewer) return null;
+    const {data, error} = await supabaseClient.storage.from('bullion-profile-photos').createSignedUrl(id + '/avatar.jpg', 120);
+    return error ? null : data?.signedUrl;
+  }).catch(() => null);
+  communityAvatarPhotoUrls.set(key, {url, expires: Date.now() + 90000});
+  return url;
+}
+
 function communityAvatar(profile, avatar = communityElement('span', 'communityAvatar')) {
   avatar.setAttribute('aria-hidden', 'true');
   const metal = profile?.avatar_style;
   if (communityAvatarMetals.includes(metal)) avatar.dataset.metal = metal;
   else delete avatar.dataset.metal;
   avatar.textContent = profile?.avatar_initials || communityInitials(profile?.display_name || '');
+  const viewer = currentUser?.id;
+  const id = profile?.id;
+  avatar.dataset.photoProfile = id || '';
+  if (viewer && id) void communityAvatarPhotoUrl(viewer, id).then(url => {
+    if (!url || currentUser?.id !== viewer || avatar.dataset.photoProfile !== id) return;
+    const photo = communityElement('img');
+    photo.alt = '';
+    photo.decoding = 'async';
+    photo.addEventListener('load', () => {
+      if (avatar.dataset.photoProfile === id && currentUser?.id === viewer) avatar.replaceChildren(photo);
+    }, {once:true});
+    photo.src = url;
+  });
   return avatar;
 }
 
-function editBullionProfile(authorId, profile) {
+async function editBullionProfile(authorId, profile) {
+  if (currentUser?.id !== authorId) return;
+  const photosEnabled = await communityAvatarPhotosAvailable();
   if (currentUser?.id !== authorId) return;
   const name = communityElement('input');
   name.value = profile?.display_name || '';
@@ -718,16 +759,36 @@ function editBullionProfile(authorId, profile) {
   name.addEventListener('input', updatePreview);
   bio.addEventListener('input', updatePreview);
   updatePreview();
+  const photo = communityElement('input');
+  photo.type = 'file';
+  photo.accept = 'image/*';
+  const removePhoto = communityElement('input');
+  removePhoto.type = 'checkbox';
+  photo.addEventListener('change', () => { removePhoto.checked = false; });
+  removePhoto.addEventListener('change', () => { if (removePhoto.checked) photo.value = ''; });
   const fields = [
     communityElement('p', 'communityProfileHint', 'Choose a unique display name so other collectors can find you.'),
     preview, communityFormField('Display name', name), initialsField,
     communityElement('p', 'communityAvatarFinishLabel', 'Avatar finish'), avatarPicker, bioField
   ];
+  if (photosEnabled) fields.push(communityFormField('Profile photo (visible to signed-in collectors)', photo),
+    communityFormField('Remove current profile photo', removePhoto));
   openCommunityDialog('Edit community profile', fields, 'Save changes', async () => {
+    const picture = photo.files[0] ? await prepareBullionPhoto(photo.files[0], 384) : null;
+    if (currentUser?.id !== authorId) throw new Error('Sign in again to update your profile.');
     const values = {display_name:name.value.trim(), bio:bio.value.trim(), avatar_style:avatarStyle, avatar_initials:initials.value.toUpperCase()};
     const profiles = supabaseClient.from('community_profiles');
     const write = profile ? profiles.update(values).eq('id', authorId) : profiles.insert({id:authorId, ...values});
     await communityData(write.select('id').single());
+    if (photosEnabled && (picture || removePhoto.checked)) {
+      if (currentUser?.id !== authorId) throw new Error('Sign in again to update your profile photo.');
+      const bucket = supabaseClient.storage.from('bullion-profile-photos');
+      const path = authorId + '/avatar.jpg';
+      await communityData(picture
+        ? bucket.upload(path, picture, {contentType:'image/jpeg', upsert:true, cacheControl:'60'})
+        : bucket.remove([path]));
+      communityAvatarPhotoUrls.delete(authorId + ':' + authorId);
+    }
     return 'Community profile saved.';
   });
 }
@@ -858,7 +919,7 @@ function renderBullionComments(post, count, blockedIds) {
       while (id && !seen.has(id)) {
         seen.add(id);
         const {data} = await communityData(supabaseClient.from('community_comments')
-          .select('id,parent_comment_id,author_id,body,created_at,community_profiles(display_name,avatar_style,avatar_initials),community_mentions(collector_id,label)')
+          .select('id,parent_comment_id,author_id,body,created_at,community_profiles(id,display_name,avatar_style,avatar_initials),community_mentions(collector_id,label)')
           .eq('post_id',post.id).eq('id',id).maybeSingle());
         if (!data || blockedIds.includes(data.author_id) || !thread.isConnected) throw new Error();
         focusPath.set(data.parent_comment_id,data);
@@ -881,7 +942,7 @@ function renderBullionComments(post, count, blockedIds) {
   async function loadBranch(container, parentId, isCurrent, recipient) {
     const size = pageSizes.get(parentId) || previewSize;
     const {data} = await communityData(commentQuery(parentId,
-      'id,author_id,body,created_at,community_profiles(display_name,avatar_style,avatar_initials),community_mentions(collector_id,label)')
+      'id,author_id,body,created_at,community_profiles(id,display_name,avatar_style,avatar_initials),community_mentions(collector_id,label)')
       .order('created_at', {ascending:false}).order('id', {ascending:false}).limit(size + 1));
     if (!isCurrent()) return;
     const page = data.slice(0,size);
@@ -1455,14 +1516,14 @@ function openCommunityPhoto(photo) {
   setZoom(1);
 }
 
-async function prepareBullionPhoto(file) {
+async function prepareBullionPhoto(file, maxDimension = 1600) {
   if (!file || file.size > 25 * 1024 * 1024) throw new Error('Choose a photo under 25 MB.');
   const url = URL.createObjectURL(file);
   try {
     const image = new Image();
     image.src = url;
     await image.decode();
-    const scale = Math.min(1, 1600 / Math.max(image.naturalWidth, image.naturalHeight));
+    const scale = Math.min(1, maxDimension / Math.max(image.naturalWidth, image.naturalHeight));
     const canvas = document.createElement('canvas');
     canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
     canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
@@ -2213,6 +2274,7 @@ async function showCollectorChat(group, state = {}) {
       const byline = communityButton(name+' | '+role[0].toUpperCase()+role.slice(1),() => {
         openBullionNewsSection('community'); void showBullionGallery(message.profile_id===currentUser?.id?'mine':'profile',message.profile_id);
       },'communityAuthor');
+      byline.prepend(communityAvatar(message.community_profiles || {id:message.profile_id,display_name:name}));
       row.append(byline);
       const original=byId.get(message.reply_to);
       if(original) row.append(communityButton((original.community_profiles?.display_name || 'Collector')+' · '+(original.body || 'Photo').slice(0,100),() => communityNode('group-message-'+original.id)?.scrollIntoView({block:'center'}),'communityChatQuote'));
