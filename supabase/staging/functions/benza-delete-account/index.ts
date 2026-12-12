@@ -162,6 +162,9 @@ Deno.serve(async (req) => {
       // Keep account deletion compatible with deployments that precede Community.
       const { data: buckets, error } = await admin.storage.listBuckets();
       if (error) throw error;
+      if (buckets?.some(bucket => bucket.id === "bullion-profile-photos")) {
+        await removeStorageFolder("bullion-profile-photos", userId);
+      }
       if (buckets?.some(bucket => bucket.id === "bullion-group-photos")) {
         await removeStorageFolder("bullion-group-photos", userId);
       }
