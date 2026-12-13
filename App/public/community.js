@@ -556,7 +556,7 @@ async function loadBullionGallery(append = false, filterOnly = false) {
 
 function communityInitials(name) {
   return name.trim().split(/\s+/).filter(Boolean).slice(0, 2)
-    .map(word => Array.from(word)[0].toLocaleUpperCase()).join('') || '•';
+    .map(word => Array.from(word)[0].toLocaleUpperCase()).join('') || 'BB';
 }
 
 function renderCommunityProfilePostFilters(view, selected) {
@@ -597,7 +597,7 @@ async function getBullionProfile(authorId, blockedIds) {
   const header = communityElement('div', 'communityProfileHead');
   const identity = communityElement('div', 'communityProfileIdentity');
   const name = profile.data?.display_name || 'Your collector profile';
-  const avatar = communityAvatar(profile.data);
+  const avatar = communityAvatar(profile.data?.display_name ? profile.data : {display_name:accountDisplayName()});
   identity.append(avatar, communityElement('h3', '', name));
   header.append(identity);
   if (isOwner) {
@@ -708,6 +708,7 @@ function communityAvatar(profile, avatar = communityElement('span', 'communityAv
 async function editBullionProfile(authorId, profile) {
   if (currentUser?.id !== authorId) return;
   const photosEnabled = await communityAvatarPhotosAvailable();
+  const hadProfile = !!profile;
   if (currentUser?.id !== authorId) return;
   const name = communityElement('input');
   name.value = profile?.display_name || '';
@@ -737,9 +738,25 @@ async function editBullionProfile(authorId, profile) {
   avatar.setAttribute('aria-hidden', 'true');
   const identity = communityElement('div', 'communityPreviewIdentity');
   const previewName = communityElement('strong');
-  const previewBio = communityElement('p');
+  const photo = communityElement('input');
+  photo.type = 'file';
+  photo.accept = 'image/*';
+  photo.hidden = true;
+  const choose = communityReactionButton('M3 7h4l2-3h6l2 3h4v13H3z M16 13a4 4 0 1 1-8 0 4 4 0 1 1 8 0', 'Add photo', () => photo.click());
+  choose.className = 'communityChooseAvatar';
+  const feedback = communityElement('p', 'communityProfileHint');
+  feedback.setAttribute('role','status');
+  let savedImage = null, selectedImage = null, picture = null, removePhoto = false;
+  let localURL = '', processing = false;
+  const toggle = communityButton('Use initials', () => {
+    removePhoto = !removePhoto;
+    updatePreview();
+  }, 'communityToggleAvatar');
+  const actions = communityElement('div', 'communityAvatarActions');
+  actions.append(choose, toggle, photo);
   const bioCount = communityElement('span', 'communityBioCount');
-  identity.append(previewName, previewBio);
+  identity.append(previewName);
+  if (photosEnabled) identity.append(actions);
   preview.append(avatar, identity);
   const bioField = communityFormField('Bio (optional)', bio);
   bioCount.id = 'communityProfileBioCount';
@@ -747,11 +764,20 @@ async function editBullionProfile(authorId, profile) {
   bioField.append(bioCount);
   function updatePreview() {
     const displayName = name.value.trim();
-    communityAvatar({display_name:displayName, avatar_style:avatarStyle, avatar_initials:initials.value.toUpperCase()}, avatar);
+    const image = !removePhoto && (selectedImage || savedImage);
+    const auto = communityInitials(displayName || accountDisplayName());
+    initials.placeholder = auto;
+    if (image) avatar.replaceChildren(image);
+    else communityAvatar({avatar_style:avatarStyle, avatar_initials:initials.value.toUpperCase() || auto}, avatar);
+    choose.lastChild.textContent = image ? 'Change photo' : 'Add photo';
+    toggle.hidden = !(selectedImage || savedImage);
+    toggle.textContent = removePhoto ? 'Undo' : 'Use initials';
+    feedback.textContent = processing ? 'Preparing photo…' : removePhoto ? 'Save changes to use your initials instead.' :
+      selectedImage ? 'Save changes to update your photo.' : image ? 'Visible to signed-in collectors.' : 'A photo is optional. Your initials show by default.';
+    for (const sample of avatarPicker.querySelectorAll('.communityAvatar')) sample.textContent = initials.value || auto;
     for (const choice of avatarPicker.children) choice.setAttribute('aria-pressed', String(choice.dataset.style === avatarStyle));
     previewName.textContent = displayName || 'Your collector name';
-    previewBio.textContent = bio.value.trim();
-    previewBio.hidden = !previewBio.textContent;
+
     bioCount.textContent = bio.value.length + ' / ' + bio.maxLength;
   }
   for (const style of ['initials', ...communityAvatarMetals]) {
@@ -768,32 +794,64 @@ async function editBullionProfile(authorId, profile) {
   name.addEventListener('input', updatePreview);
   bio.addEventListener('input', updatePreview);
   updatePreview();
-  const photo = communityElement('input');
-  photo.type = 'file';
-  photo.accept = 'image/*';
-  const removePhoto = communityElement('input');
-  removePhoto.type = 'checkbox';
-  photo.addEventListener('change', () => { removePhoto.checked = false; });
-  removePhoto.addEventListener('change', () => { if (removePhoto.checked) photo.value = ''; });
+  const dialog = communityNode('communityDialog');
+  const active = () => preview.isConnected && dialog.open && currentUser?.id === authorId;
+  if (photosEnabled && profile) void communityAvatarPhotoUrl(authorId, authorId).then(url => {
+    if (!url || !active()) return;
+    const image = new Image();
+    image.alt = '';
+    image.onload = () => {
+      if (active()) { savedImage = image; updatePreview(); }
+    };
+    image.src = url;
+  });
+  photo.onchange = async () => {
+    const file = photo.files[0];
+    if (!file || !active()) return;
+    photo.value = '';
+    processing = choose.disabled = toggle.disabled = true;
+    updatePreview();
+    let failed = false;
+    try {
+      const jpeg = await prepareBullionPhoto(file, 384);
+      if (!active()) return;
+      if (localURL) URL.revokeObjectURL(localURL);
+      localURL = URL.createObjectURL(jpeg);
+      selectedImage = new Image();
+      selectedImage.alt = '';
+      selectedImage.src = localURL;
+      picture = jpeg;
+      removePhoto = false;
+    } catch {
+      failed = true;
+    } finally {
+      processing = choose.disabled = toggle.disabled = false;
+      updatePreview();
+      if (failed) feedback.textContent = 'Could not open that image. Choose another photo under 25 MB.';
+    }
+  };
+  dialog.addEventListener('close', () => {
+    if (localURL) URL.revokeObjectURL(localURL);
+  }, {once:true});
   const fields = [
-    communityElement('p', 'communityProfileHint', 'Choose a unique display name so other collectors can find you.'),
-    preview, communityFormField('Display name', name), initialsField,
-    communityElement('p', 'communityAvatarFinishLabel', 'Avatar finish'), avatarPicker, bioField
+    preview, ...(photosEnabled ? [feedback] : []),
+    communityFormField('Display name', name), initialsField,
+    communityElement('p', 'communityAvatarFinishLabel', 'Initials finish'), avatarPicker, bioField
   ];
-  if (photosEnabled) fields.splice(2, 0, communityFormField('Profile photo (visible to signed-in collectors)', photo),
-    communityFormField('Remove current profile photo', removePhoto));
   openCommunityDialog('Edit community profile', fields, 'Save changes', async () => {
-    const picture = photo.files[0] ? await prepareBullionPhoto(photo.files[0], 384) : null;
+    if (processing) throw new Error('Wait for the photo preview before saving.');
     if (currentUser?.id !== authorId) throw new Error('Sign in again to update your profile.');
     const values = {display_name:name.value.trim(), bio:bio.value.trim(), avatar_style:avatarStyle, avatar_initials:initials.value.toUpperCase()};
     const profiles = supabaseClient.from('community_profiles');
     const write = profile ? profiles.update(values).eq('id', authorId) : profiles.insert({id:authorId, ...values});
     await communityData(write.select('id').single());
-    if (photosEnabled && (picture || removePhoto.checked)) {
+    // A retry after a failed upload should update the newly created profile.
+    profile = values;
+    if (photosEnabled && (removePhoto ? hadProfile : picture)) {
       if (currentUser?.id !== authorId) throw new Error('Sign in again to update your profile photo.');
       const bucket = supabaseClient.storage.from('bullion-profile-photos');
       const path = authorId + '/avatar.jpg';
-      await communityData(picture
+      await communityData(!removePhoto
         ? bucket.upload(path, picture, {contentType:'image/jpeg', upsert:true, cacheControl:'60'})
         : bucket.remove([path]));
       communityAvatarPhotoUrls.delete(authorId + ':' + authorId);
@@ -1452,7 +1510,7 @@ function openCommunityDialog(title, fields, action, submit) {
       status.textContent = nameTaken ? 'That display name is already taken. Choose another name.'
         : error.message?.includes('community_profile_content_allowed')
           ? 'Edit your display name or bio to remove abusive or explicit language.'
-          : error.message === 'Choose a different image. This photo could not be opened.'
+          : error.message === 'Wait for the photo preview before saving.' || error.message === 'Choose a different image. This photo could not be opened.'
             ? error.message : 'Couldn’t complete that action. Please try again.';
     } finally {
       button.disabled = cancel.disabled = false;

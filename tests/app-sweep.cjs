@@ -457,7 +457,7 @@ window.supabase={createClient:()=>({
   assert(await page.evaluate(()=>window.openedYahoo));
   console.log('Yahoo gated, enabled and clicked');
   await page.evaluate(async()=>{
-    currentUser={id:'me'};
+    currentUser={id:'me',user_metadata:{name:'Nova Lane'}};
     document.getElementById('authScreen').style.display='none';
     const card=await getBullionProfile('me',[]);
     document.body.append(card);
@@ -468,7 +468,17 @@ window.supabase={createClient:()=>({
   assert.equal(await page.getByText(/^Edit profile/).count(),1);
   await page.locator('.communitySettingsDialog .communityListClose').click();
   await page.getByText('Edit profile & photo',{exact:true}).click();
-  assert(await page.locator('#communityDialog input[type=file]').isVisible());
+  const avatar=page.locator('.communityProfilePreview .communityAvatar');
+  assert.equal(await avatar.textContent(),'NL');
+  assert.equal(await page.locator('#communityDialog input[type=file]').isVisible(),false);
+  assert.equal(await page.locator('.communityToggleAvatar').isVisible(),false);
+  await page.locator('#communityDialog input[required]').fill('Sample Collector');
+  assert.equal(await avatar.textContent(),'SC');
+  const custom=page.locator('#communityDialog input[maxlength="3"]');
+  await custom.fill('au');
+  assert.equal(await avatar.textContent(),'AU');
+  await custom.fill('');
+  assert.equal(await avatar.textContent(),'SC');
   await page.evaluate(()=>{
     const from=supabaseClient.from;
     supabaseClient.from=table=>{
@@ -483,8 +493,20 @@ window.supabase={createClient:()=>({
     loadBullionGallery=async()=>{};
   });
   const png=await page.evaluate(()=>document.createElement('canvas').toDataURL().split(',')[1]);
-  await page.locator('#communityDialog input[type=file]').setInputFiles({name:'avatar.png',mimeType:'image/png',buffer:Buffer.from(png,'base64')});
-  await page.locator('#communityDialog input[required]').fill('Sample Collector');
+  const [picker]=await Promise.all([page.waitForEvent('filechooser'),page.locator('.communityChooseAvatar').click()]);
+  await picker.setFiles({name:'avatar.png',mimeType:'image/png',buffer:Buffer.from(png,'base64')});
+  await avatar.locator('img').waitFor({state:'visible'});
+  for(const width of [320,390,430])for(const theme of ['dark','light']){
+    await page.setViewportSize({width,height:844});
+    await page.evaluate(t=>applyTheme(t),theme);
+    assert(await page.locator('.communityProfilePreview').evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+    assert(await avatar.locator('img').evaluate(img=>img.naturalWidth>0 && img.clientHeight===img.clientWidth));
+  }
+  await page.locator('.communityToggleAvatar').click();
+  assert.equal(await avatar.textContent(),'SC');
+  await page.locator('.communityToggleAvatar').click();
+  assert(await avatar.locator('img').isVisible());
+  console.log('Fresh initials, custom initials, camera picker, photo preview and undo passed');
   assert(await page.locator('#communityForm').evaluate(form=>form.checkValidity()));
   await page.locator('#communityDialogSubmit').scrollIntoViewIfNeeded();
   await page.locator('#communityDialogSubmit').click();
