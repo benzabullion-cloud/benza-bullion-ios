@@ -43,6 +43,25 @@ class BackendEnvironmentTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 config["verify"](index, groups)
 
+    def test_combined_release_branches_require_internal_staging(self):
+        for branch in ("integration/auth-community-111-dec13", "release/community-groups-internal-1.1.1-additions"):
+            with self.subTest(branch=branch):
+                mode, index, page = self.bundle({**groups, "CI_BRANCH": branch})
+                self.assertEqual(mode, "staging")
+                self.assertNotIn(config["PRODUCTION"], index + page)
+                with self.assertRaises(ValueError):
+                    self.bundle({"CI_BRANCH": branch, "CI_WORKFLOW": "App Store"})
+
+    def test_reject_packaged_staging_harness(self):
+        with tempfile.TemporaryDirectory() as temp:
+            index = Path(temp) / "index.html"
+            index.write_text(source, encoding="utf-8")
+            index.with_name("verify-email.html").write_text(confirmation, encoding="utf-8")
+            config["configure"](index, groups)
+            index.with_name("staging-auth.html").touch()
+            with self.assertRaisesRegex(ValueError, "Staging harness"):
+                config["verify"](index, groups)
+
     def test_mixed_environment_fails_build(self):
         for env in (
             {**groups, "BENZA_BACKEND_ENVIRONMENT": "production"},

@@ -1,6 +1,11 @@
 # Email verification hotfix — release and rollback checklist
 
-Status: isolated candidate; do not merge, deploy production, alter production authentication settings, or submit to Apple without founder approval. Complete this hotfix before integrating it into the Community/Groups release candidate.
+Status: PR #64 at 8f36254d5ab18f51643d81f011a2851d6fe6acf8 is already in the ancestry of the combined 1.1.1 candidate at a639ad2f8cb0f9488023f83805699188fd388575. The latter is the pre-integration rollback point. Production deployment and Apple submission require separate founder approval.
+
+## Internal verification
+- Use Groups Internal TestFlight on `integration/auth-community-111-dec13` for the combined staging archive. Verify the environment marker, native OAuth host, confirmation page and StoreKit endpoint before distribution. Use fictional staging accounts. Keep tests/manual/staging-auth.html outside App/public and all public deployments.
+- Verify registration, resend, leading-zero code, intentional confirmation and replay rejection, password reset, Apple and Google callbacks, remembered login, Face ID, guest browsing, purchases in sandbox, Founder access and account deletion on a disposable staging account. Check holdings, notifications, Community and Groups on the same archive.
+- Before activating any production email template, test Apple sign-in, Google sign-in and password recovery on the approved website deployment. Include the currently published App Store app in the controlled compatibility test before submission.
 
 ## Evidence (2026-12-09)
 - Latest application candidate 144dc3f: production regression gate 48407414831 passed 100 Node tests and four Python tests; remaining workflows must be checked at the actual release SHA.

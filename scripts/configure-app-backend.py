@@ -8,7 +8,12 @@ import sys
 PRODUCTION = "wblibufurkquqgcavzim.supabase.co"
 STAGING = "ntyxwzjbirqlhopjhnni.supabase.co"
 GROUPS_WORKFLOW = "Groups Internal TestFlight"
-INTERNAL_BRANCHES = {"feature/community-groups", "review/ios-1.1.1-candidate"}
+INTERNAL_BRANCHES = {
+    "feature/community-groups",
+    "review/ios-1.1.1-candidate",
+    "integration/auth-community-111-dec13",
+    "release/community-groups-internal-1.1.1-additions",
+}
 STAGING_KEY = "sb_publishable_zdIj5zF1OTng_Brl22MP1g_LRTkVAwy"
 STAGING_KEY_SHA256 = "9c98bcb4953e07ff50412de8da87f0340ee97a917ac9a1e6d4f16fb91160704e"
 
@@ -69,6 +74,8 @@ def verify(index, env):
     mode = expected_mode(env)
     marker = index.parent / "benza-backend-environment.txt"
     source = index.read_text(encoding="utf-8")
+    if any(index.parent.rglob("staging-auth.html")):
+        raise ValueError("Staging harness found in packaged web client")
     if marker.read_text(encoding="utf-8") != mode:
         raise ValueError("Archived backend marker does not match the workflow")
     allowed = STAGING if mode == "staging" else PRODUCTION

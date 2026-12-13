@@ -211,9 +211,28 @@ window.supabase={createClient:()=>({
     const signupClient=supabaseClient,createClient=window.supabase.createClient;window.supabase.createClient=()=>signupClient;
     supabaseClient.auth.signUp=async attrs=>{sweep.signup=attrs;return {data:{session:null,user:null},error:null};};
     document.getElementById('authEmail').value='new@example.test';document.getElementById('authPassword').value='test-password';
-    setAuthMode('signup');await handleAuth();setAuthMode('login');window.supabase.createClient=createClient;
+    const panel=document.getElementById('authVerificationCodePanel');
+    setAuthMode('signup');
+    await handleAuth();
+    sweep.signupPanelOpen=panel.open && !panel.hidden;
+    setAuthMode('login');
+    const originalLogin=signupClient.auth.signInWithPassword;
+    signupClient.auth.signInWithPassword=async()=>({error:{code:'email_not_confirmed'}});
+    try{
+      panel.open=false;
+      document.getElementById('authPassword').value='test-password';
+      await handleAuth();
+      sweep.loginPanelOpen=panel.open && !panel.hidden;
+    }finally{
+      signupClient.auth.signInWithPassword=originalLogin;
+      window.supabase.createClient=createClient;
+      setAuthMode('login');
+    }
   });
   assert.equal(await page.evaluate(()=>sweep.signup.options.data.name),'Bullion Builder');
+  assert.equal(await page.evaluate(()=>sweep.signupPanelOpen),true);
+  assert.equal(await page.evaluate(()=>sweep.loginPanelOpen),true);
+  console.log('PASS verification panel after signup and unverified sign-in in '+engineName);
   console.log('Check password field controls in '+engineName);
   await page.evaluate(()=>{document.getElementById('authScreen').style.display='flex';});
   await page.locator('#authPassword').fill('example-password');
