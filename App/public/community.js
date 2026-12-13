@@ -1452,7 +1452,8 @@ function openCommunityDialog(title, fields, action, submit) {
       status.textContent = nameTaken ? 'That display name is already taken. Choose another name.'
         : error.message?.includes('community_profile_content_allowed')
           ? 'Edit your display name or bio to remove abusive or explicit language.'
-          : 'Couldn’t complete that action. Please try again.';
+          : error.message === 'Choose a different image. This photo could not be opened.'
+            ? error.message : 'Couldn’t complete that action. Please try again.';
     } finally {
       button.disabled = cancel.disabled = false;
     }
@@ -1530,8 +1531,11 @@ async function prepareBullionPhoto(file, maxDimension = 1600) {
   const url = URL.createObjectURL(file);
   try {
     const image = new Image();
-    image.src = url;
-    await image.decode();
+    await new Promise((resolve, reject) => {
+      image.onload = resolve;
+      image.onerror = () => reject(new Error('Choose a different image. This photo could not be opened.'));
+      image.src = url;
+    });
     const scale = Math.min(1, maxDimension / Math.max(image.naturalWidth, image.naturalHeight));
     const canvas = document.createElement('canvas');
     canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));

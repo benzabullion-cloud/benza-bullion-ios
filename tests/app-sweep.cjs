@@ -27,6 +27,7 @@ window.supabase={createClient:()=>({
   page.on('pageerror',e=>errors.push(e.message));
   await page.route('**/*',route=>{
    const url=route.request().url();
+   if(url.startsWith('blob:https://sweep.test/'))return route.continue();
    if(url==='https://sweep.test/')return route.fulfill({contentType:'text/html',body:html});
    if(url.endsWith('/vendor/supabase.js'))return route.fulfill({contentType:'text/javascript',body:stub});
    if(url.includes('benza-market-prices'))return route.fulfill({contentType:'application/json',body:JSON.stringify({success:true,prices:{gold:4000,silver:50,platinum:1500,palladium:1400,copper:.3},fetched_at:new Date().toISOString()})});
@@ -484,7 +485,11 @@ window.supabase={createClient:()=>({
   const png=await page.evaluate(()=>document.createElement('canvas').toDataURL().split(',')[1]);
   await page.locator('#communityDialog input[type=file]').setInputFiles({name:'avatar.png',mimeType:'image/png',buffer:Buffer.from(png,'base64')});
   await page.locator('#communityDialog input[required]').fill('Sample Collector');
+  assert(await page.locator('#communityForm').evaluate(form=>form.checkValidity()));
+  await page.locator('#communityDialogSubmit').scrollIntoViewIfNeeded();
   await page.locator('#communityDialogSubmit').click();
+  await page.waitForFunction(()=>!document.querySelector('#communityDialogSubmit').disabled);
+  assert.equal(await page.locator('#communityFormStatus').textContent(),'');
   await page.locator('#communityDialog').waitFor({state:'hidden',timeout:5000});
   assert.deepEqual(await page.evaluate(()=>sweep.photo),{bucket:'bullion-profile-photos',path:'me/avatar.jpg',type:'image/jpeg',nonempty:true});
   console.log('Single edit action and profile JPEG sent to mock storage');
