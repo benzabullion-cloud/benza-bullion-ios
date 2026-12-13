@@ -645,6 +645,13 @@ async function getBullionProfile(authorId, blockedIds) {
     stats.append(stat);
   }
   card.append(header);
+  if (isOwner) {
+    const edit = communityButton('Edit profile', () => editBullionProfile(authorId, profile.data), 'communityPrimary communityEditPill');
+    card.append(edit);
+    void communityAvatarPhotosAvailable().then(enabled => {
+      if (enabled && currentUser?.id === authorId) edit.textContent = 'Edit profile & photo';
+    });
+  }
   if (profile.data?.bio) card.append(communityElement('p', 'communityBio', profile.data.bio));
   card.append(stats);
   return card;
@@ -656,7 +663,11 @@ function communityAvatarPhotosAvailable() {
   if (!supabaseClient || !currentUser?.id || currentUser.is_anonymous) return Promise.resolve(false);
   if (!avatarPhotoCapability) {
     avatarPhotoCapability = Promise.resolve(supabaseClient.rpc('benza_profile_photos_enabled'))
-      .then(({data, error}) => !error && data === true).catch(() => false);
+      .then(({data, error}) => !error && data === true).catch(() => false)
+      .then(enabled => {
+        if (!enabled) avatarPhotoCapability = null;
+        return enabled;
+      });
   }
   return avatarPhotoCapability;
 }
@@ -772,7 +783,7 @@ async function editBullionProfile(authorId, profile) {
     preview, communityFormField('Display name', name), initialsField,
     communityElement('p', 'communityAvatarFinishLabel', 'Avatar finish'), avatarPicker, bioField
   ];
-  if (photosEnabled) fields.push(communityFormField('Profile photo (visible to signed-in collectors)', photo),
+  if (photosEnabled) fields.splice(2, 0, communityFormField('Profile photo (visible to signed-in collectors)', photo),
     communityFormField('Remove current profile photo', removePhoto));
   openCommunityDialog('Edit community profile', fields, 'Save changes', async () => {
     const picture = photo.files[0] ? await prepareBullionPhoto(photo.files[0], 384) : null;

@@ -142,3 +142,28 @@ test('gram entry normalizes to existing ounce units for both preview and save',(
   context.changeHoldingWeightUnit('oz');
   assert.equal(Number(context.weight.value),1);
 });
+
+test('Markets calculator normalizes grams before melt, premium and break-even',()=>{
+  const nodes={calcUnit:{options:[{}]}};
+  const context={livePrices:prices,money:n=>n.toFixed(2),document:{getElementById:id=>nodes[id]??={}}};
+  const vm=require('node:vm');
+  vm.runInNewContext(html.slice(html.indexOf('function gramsPerHoldingOunce('),html.indexOf('function changeHoldingWeightUnit('))+
+    html.slice(html.indexOf('function resetBullionCalculator('),html.indexOf('function proContextCopy(')),context);
+  for(const metal of metals){
+    context.resetBullionCalculator();
+    assert.equal(nodes.calcUnit.value,'oz');
+    nodes.calcMetal.value=metal;
+    nodes.calcQty.value='2';
+    nodes.calcPriceEach.value='60';
+    nodes.calcWeight.value=metal==='copper'?'28.349523125':'31.1034768';
+    nodes.calcUnit.value='g';
+    context.updateBullionCalculator();
+    assert.equal(nodes.calcMelt.textContent,(2*prices[metal]).toFixed(2));
+    assert.equal(nodes.calcTotal.textContent,'120.00');
+    assert.equal(nodes.calcBreakEven.textContent,'60.00');
+    assert.equal(Number(nodes.calcPremiumOz.textContent),60-prices[metal]);
+    nodes.calcWeight.value='0';
+    context.updateBullionCalculator();
+    assert.equal(nodes.calcBreakEven.textContent,'—');
+  }
+});

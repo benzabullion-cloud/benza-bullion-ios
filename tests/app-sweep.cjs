@@ -437,6 +437,46 @@ window.supabase={createClient:()=>({
    await page.evaluate(t=>applyTheme(t),theme);
    await page.screenshot({path:'ui-artifacts/portfolio-polish-'+engineName+'-'+theme+'.png',animations:'disabled'});
   }
+  // Exercise both feature states without contacting a provider or customer backend.
+  await page.reload();
+  await page.addStyleTag({path:'App/public/community.css'});
+  await page.addScriptTag({path:'App/public/community.js'});
+  await page.evaluate(async()=>{
+    window.Capacitor.Plugins.BenzaSocialAuth={status:async()=>({enabled:true}),authorize:async()=>{window.openedYahoo=true;return {cancelled:true}}};
+    supabaseClient.rpc=async()=>({data:false});
+    await configureSocialAuth();
+  });
+  assert.equal(await page.locator('#yahooSignIn').isVisible(),false);
+  await page.evaluate(async()=>{
+    supabaseClient.rpc=async()=>({data:true});
+    window.supabase.createClient=()=>({auth:{signInWithOAuth:async({provider})=>({data:{url:provider==='custom:yahoo'?'https://example.test/':null}})}});
+    await configureSocialAuth();
+  });
+  await page.locator('#yahooSignIn').click();
+  assert(await page.evaluate(()=>window.openedYahoo));
+  console.log('Yahoo gated, enabled and clicked');
+  await page.evaluate(async()=>{
+    currentUser={id:'me'};
+    document.getElementById('authScreen').style.display='none';
+    const card=await getBullionProfile('me',[]);
+    document.body.append(card);
+    card.style='position:fixed;top:0;left:0;z-index:2147483647;width:300px';
+  });
+  await page.getByText('Edit profile & photo',{exact:true}).click();
+  assert(await page.locator('#communityDialog input[type=file]').isVisible());
+  console.log('Photo editor opened');
+  await page.evaluate(()=>{document.getElementById('communityDialog').close();openMarkets();setMarketsTab('calculator');});
+  for(const width of [320,375,390,430,768])for(const theme of ['dark','light']){
+    await page.setViewportSize({width,height:844});
+    const r=await page.evaluate(theme=>{
+      applyTheme(theme);
+      return ['calcQty','calcWeight','calcUnit'].map(id=>{const el=document.getElementById(id);const {x,y,width,height}=el.getBoundingClientRect();return [x,y,width,height]})
+    },theme);
+
+    assert(r.every(([x,y,w,h])=>x>=0&&x+w<=width+1&&w>65&&Math.abs(w-r[0][2])<1&&h===r[0][3]&&y===r[0][1]));
+  }
+  assert.deepEqual(errors,[],engineName+' feature checks');
+  console.log(engineName+' confirmed equal calculator fields at five widths in both themes');
   await browser.close();
  }
  clearTimeout(sweepDeadline);
