@@ -110,7 +110,7 @@ window.supabase={createClient:()=>({
   assert.match(await page.locator('#holdingQuantityHint').textContent(),/avoirdupois oz/);
   await page.locator('#qty').fill('5');
   await page.locator('#weight').fill('1');
-  assert.match(await page.locator('#holdingQuantityHint').textContent(),/Total entered: 5 avoirdupois oz/);
+  assert.equal(await page.locator('#holdingQuantityHint').textContent(),'Total metal weight: 5 avoirdupois oz.');
   await page.evaluate(()=>{selectMetal('gold');closeAdd();});
   assert.match(await page.locator('#holdingQuantityHint').textContent(),/troy oz/);
   console.log('Check sale date sizing, centering and correction sync in '+engineName);
