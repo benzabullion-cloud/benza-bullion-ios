@@ -602,17 +602,12 @@ async function getBullionProfile(authorId, blockedIds) {
   const name = profile.data?.display_name || 'Your collector profile';
   const avatar = communityAvatar(profile.data?.display_name ? {...profile.data,id:isOwner ? authorId : null} : {display_name:accountDisplayName()});
   if (!isOwner) void addAvatarReport(card, avatar, authorId, currentUser?.id);
-  const photoLink = communityButton('', async () => {
-    const viewer = currentUser?.id;
-    if (!viewer || !avatar.querySelector('img')) return;
-    communityAvatarPhotoUrls.delete(viewer + ':' + authorId);
-    const url = await communityAvatarPhotoUrl(viewer, authorId);
-    if (!url || currentUser?.id !== viewer || !card.isConnected) return;
-    const image = new Image();
-    image.alt = name + ' profile photo';
-    image.src = url;
-    try { await image.decode(); } catch { return; }
-    if (currentUser?.id === viewer && card.isConnected) openCommunityPhoto(image);
+  const profileViewer = currentUser?.id;
+  const photoLink = communityButton('', () => {
+    const image = avatar.querySelector('img');
+    if (!profileViewer || currentUser?.id !== profileViewer || !card.isConnected || !image?.complete || !image.naturalWidth) return;
+    // Open the already authorized, loaded avatar rather than requesting and decoding it again.
+    openCommunityPhoto(image, name + ' profile photo');
   }, 'communityAvatarLink');
   photoLink.setAttribute('aria-label', 'Enlarge ' + name + ' profile photo');
   photoLink.append(avatar);
@@ -1624,13 +1619,14 @@ function openCommunityDialog(title, fields, action, submit) {
   dialog.showModal();
 }
 
-function openCommunityPhoto(photo) {
+function openCommunityPhoto(photo, alt = photo.alt) {
   const dialog = communityElement('dialog', 'communityPhotoDialog');
   dialog.setAttribute('aria-label', 'Community photo viewer');
   const controls = communityElement('div', 'communityPhotoControls');
   const viewport = communityElement('div', 'communityPhotoViewport');
   const frame = communityElement('div', 'communityPhotoFrame');
   const image = photo.cloneNode();
+  image.alt = alt;
   image.classList.add('communityPhoto');
   image.loading = 'eager';
   const groupPhoto = !!photo.closest('.communityGroupPhoto,.communityGroupReviewPhotoButton');
