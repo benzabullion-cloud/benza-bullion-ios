@@ -1,0 +1,33 @@
+update benza_product_private.feature_settings set enabled=true where feature='profile_photos';
+insert into public.community_moderators(user_id) values('00000000-0000-0000-0000-000000000003') on conflict do nothing;
+insert into storage.objects(bucket_id,name,version) values('bullion-profile-photos','00000000-0000-0000-0000-000000000001/avatar.jpg','a');
+set local role authenticated;
+set local "request.jwt.claim.sub"='00000000-0000-0000-0000-000000000002';
+do $$
+declare target uuid:='00000000-0000-0000-0000-000000000001';
+begin
+ if public.benza_avatar_revision(target) is distinct from 'a' then raise exception 'Missing avatar'; end if;
+ perform public.benza_report_avatar(target,'a','Spam');
+ perform public.benza_report_avatar(target,'a','Spam');
+ if exists(select from public.benza_avatar_queue()) then raise exception 'Queue exposed'; end if;
+ begin
+   perform public.benza_resolve_avatar(target,'a',true);
+   raise exception 'Non-moderator hid photo';
+ exception when raise_exception then if sqlerrm <> 'Review unavailable' then raise; end if; end;
+end $$;
+set local "request.jwt.claim.sub"='00000000-0000-0000-0000-000000000003';
+do $$
+declare target uuid:='00000000-0000-0000-0000-000000000001';
+begin
+ if (select count(*) from public.benza_avatar_queue())<>1 then raise exception 'Queue failed'; end if;
+ perform public.benza_resolve_avatar(target,'a',true);
+ if public.benza_avatar_revision(target) is not null then raise exception 'Hidden avatar visible'; end if;
+end $$;
+set local "request.jwt.claim.sub"='00000000-0000-0000-0000-000000000001';
+update storage.objects set version='b' where bucket_id='bullion-profile-photos';
+set local "request.jwt.claim.sub"='00000000-0000-0000-0000-000000000002';
+do $$
+begin
+ if public.benza_avatar_revision('00000000-0000-0000-0000-000000000001') is distinct from 'b'
+ then raise exception 'Replacement hidden'; end if;
+end $$;

@@ -491,6 +491,9 @@ async function loadBullionGallery(append = false, filterOnly = false) {
     if (filterOnly) {
       feed.querySelectorAll('.communityPost,.communityMyPostsEmpty,.communityFilterRetry').forEach(node => node.remove());
     }
+    const photoCards = view === 'review' && !append ? await avatarReviewCards(userId) : [];
+    if (!communityCurrent(request, userId)) return;
+    for (const card of photoCards) feed.append(card);
     if (groupReports.length) feed.append(renderGroupReports(groupReports));
     if (commentFlags.length) feed.append(renderFlaggedBullionComments(commentFlags));
     if (profileCard) {
@@ -530,7 +533,7 @@ async function loadBullionGallery(append = false, filterOnly = false) {
     for (const post of posts) {
       feed.append(renderBullionPost(post, signed.get(communityPhotoPath(post)), liked, followed, reports, blockedIds));
     }
-    communityStatus(posts.length || groupReports.length || commentFlags.length || append || showProfilePosts ? '' : {
+    communityStatus(photoCards.length || posts.length || groupReports.length || commentFlags.length || append || showProfilePosts ? '' : {
       conversation:'This conversation is no longer available.',
       discover:discoverMetal || discoverType ? 'No posts match these filters.' : 'No published posts yet. Start a bullion discussion or share a photo.',
       following:'No approved posts from collectors you follow yet.',
@@ -597,7 +600,8 @@ async function getBullionProfile(authorId, blockedIds) {
   const header = communityElement('div', 'communityProfileHead');
   const identity = communityElement('div', 'communityProfileIdentity');
   const name = profile.data?.display_name || 'Your collector profile';
-  const avatar = communityAvatar(profile.data?.display_name ? profile.data : {display_name:accountDisplayName()});
+  const avatar = communityAvatar(profile.data?.display_name ? {...profile.data,id:isOwner ? authorId : null} : {display_name:accountDisplayName()});
+  if (!isOwner) void addAvatarReport(card, avatar, authorId, currentUser?.id);
   identity.append(avatar, communityElement('h3', '', name));
   header.append(identity);
   if (isOwner) {
@@ -1662,6 +1666,74 @@ function composeBullionPost() {
     }
     return 'Post submitted. It will appear in the feed once approved.';
   });
+}
+
+async function avatarRevision(id) {
+  return (await communityData(supabaseClient.rpc('benza_avatar_revision', {target:id}))).data;
+}
+
+async function addAvatarReport(card, avatar, target, viewer) {
+  if (!await communityAvatarPhotosAvailable() || currentUser?.id !== viewer) return;
+  try {
+    const rev = await avatarRevision(target);
+    if (!rev || currentUser?.id !== viewer) return;
+    communityAvatarPhotoUrls.delete(viewer + ':' + target);
+    const url = await communityAvatarPhotoUrl(viewer, target);
+    if (!url) return;
+    const image = communityElement('img');
+    image.alt = '';
+    image.src = url;
+    await image.decode();
+    if (rev !== await avatarRevision(target) || currentUser?.id !== viewer) return;
+    avatar.replaceChildren(image);
+    card.append(communityButton('Report profile photo', () => {
+      const reason = communitySelect(['Inappropriate content','Privacy concern','Impersonation','Spam']);
+      openCommunityDialog('Report profile photo', [communityFormField('Reason', reason)], 'Send report', async () => {
+        if (currentUser?.id !== viewer) throw new Error('Account changed.');
+        await communityData(supabaseClient.rpc('benza_report_avatar', {target,rev,category:reason.value}));
+        return 'Photo reported for review.';
+      });
+    }, 'communityProfileAction'));
+  } catch {
+    // Older backends lack the review RPC. Preserve initials and the block action.
+  }
+}
+
+async function avatarReviewCards(viewer) {
+  if (!await communityAvatarPhotosAvailable()) return [];
+  try {
+    const {data} = await communityData(supabaseClient.rpc('benza_avatar_queue'));
+    return data.map(({subject_id:target, revision:rev, reason, display_name:name}) => {
+      const card = communityElement('section', 'communityProfile');
+      card.append(communityElement('strong', '', 'Profile photo · ' + name), communityElement('p','',reason));
+      const image = communityElement('img');
+      image.alt = 'Reported profile photo';
+      image.width = image.height = 160;
+      const actions = communityElement('div','communityProfileHead');
+      for (const hide_photo of [true,false]) {
+        const label = hide_photo ? 'Hide photo' : 'Dismiss report';
+        actions.append(communityButton(label, () => {
+          openCommunityDialog(label + '?', [], label, async () => {
+            if (currentUser?.id !== viewer) throw new Error('Account changed.');
+            await communityData(supabaseClient.rpc('benza_resolve_avatar',{target,rev,hide_photo}));
+            communityAvatarPhotoUrls.clear();
+            return hide_photo ? 'Photo hidden from other collectors.' : 'Report dismissed.';
+          });
+        }));
+      }
+      communityAvatarPhotoUrls.delete(viewer + ':' + target);
+      void communityAvatarPhotoUrl(viewer,target).then(async url => {
+        if (!url) throw new Error();
+        image.src = url;
+        await image.decode();
+        if (currentUser?.id !== viewer || rev !== await avatarRevision(target)) throw new Error();
+        card.append(image,actions);
+      }).catch(() => card.append(communityElement('p','','Photo unavailable. Refresh before reviewing.')));
+      return card;
+    });
+  } catch {
+    return [communityElement('p','','Photo review unavailable. Refresh to retry.')];
+  }
 }
 
 function reportBullionPost(post) {
