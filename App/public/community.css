@@ -615,3 +615,16 @@ html.collectorChatActive,html.collectorChatActive body{overflow:hidden!important
   .communityDialog .communityProfilePreview{gap:12px;padding:12px}
   .communityChooseAvatar{padding:0 9px}
 }
+
+/* Collector avatar navigation and crop dialog. */
+.communityAvatarLink{display:inline-grid;place-items:center;flex:0 0 auto;padding:0;border:0;background:none;color:inherit;cursor:pointer}
+.communityAvatarLink:focus-visible{outline:2px solid var(--gold);outline-offset:3px;border-radius:50%}
+.communityAvatarCrop{box-sizing:border-box;width:min(92vw,400px);max-height:85dvh;overflow:auto;padding:18px;border:1px solid var(--border);border-radius:22px;background:var(--surface);color:var(--text)}
+.communityAvatarCrop::backdrop{background:#0009}
+.communityAvatarCrop h3{margin:0 0 8px}
+.communityAvatarCrop p{font-size:13px;color:var(--muted)}
+.communityAvatarCrop canvas{display:block;width:min(100%,30dvh);height:auto;aspect-ratio:1;margin:10px auto;touch-action:none;border-radius:10px}
+.communityAvatarCrop label{display:grid;gap:4px;margin:8px 0;font-size:13px}
+.communityAvatarCrop input[type=range]{width:100%;accent-color:var(--gold)}
+.communityAvatarCropActions{display:flex;gap:10px;margin-top:12px}
+.communityAvatarCropActions button{flex:1;min-height:44px}

@@ -602,7 +602,21 @@ async function getBullionProfile(authorId, blockedIds) {
   const name = profile.data?.display_name || 'Your collector profile';
   const avatar = communityAvatar(profile.data?.display_name ? {...profile.data,id:isOwner ? authorId : null} : {display_name:accountDisplayName()});
   if (!isOwner) void addAvatarReport(card, avatar, authorId, currentUser?.id);
-  identity.append(avatar, communityElement('h3', '', name));
+  const photoLink = communityButton('', async () => {
+    const viewer = currentUser?.id;
+    if (!viewer || !avatar.querySelector('img')) return;
+    communityAvatarPhotoUrls.delete(viewer + ':' + authorId);
+    const url = await communityAvatarPhotoUrl(viewer, authorId);
+    if (!url || currentUser?.id !== viewer || !card.isConnected) return;
+    const image = new Image();
+    image.alt = name + ' profile photo';
+    image.src = url;
+    try { await image.decode(); } catch { return; }
+    if (currentUser?.id === viewer && card.isConnected) openCommunityPhoto(image);
+  }, 'communityAvatarLink');
+  photoLink.setAttribute('aria-label', 'Enlarge ' + name + ' profile photo');
+  photoLink.append(avatar);
+  identity.append(photoLink, communityElement('h3', '', name));
   header.append(identity);
   if (isOwner) {
     const settings = communityButton('', () => openCommunityProfileSettings(authorId), 'communityReaction communitySettingsCog');
@@ -689,6 +703,19 @@ function communityAvatarPhotoUrl(viewer, id) {
   return url;
 }
 
+function openCollectorProfile(id) {
+  if (!id) return;
+  if (communityNode('communityPanel').hidden) openBullionNewsSection('community');
+  void showBullionGallery(id === currentUser?.id ? 'mine' : 'profile', id);
+}
+
+function communityAvatarLink(profile) {
+  const link = communityButton('', () => openCollectorProfile(profile.id), 'communityAvatarLink');
+  link.setAttribute('aria-label', 'Open ' + (profile.display_name || 'collector') + ' profile');
+  link.append(communityAvatar(profile));
+  return link;
+}
+
 function communityAvatar(profile, avatar = communityElement('span', 'communityAvatar')) {
   avatar.setAttribute('aria-hidden', 'true');
   const metal = profile?.avatar_style;
@@ -709,6 +736,73 @@ function communityAvatar(profile, avatar = communityElement('span', 'communityAv
     photo.src = url;
   });
   return avatar;
+}
+
+async function cropCommunityAvatar(file) {
+  if (!file || file.size > 25 * 1024 * 1024) throw new Error('Invalid photo');
+  const url = URL.createObjectURL(file);
+  try {
+    const image = new Image();
+    image.src = url;
+    await image.decode();
+    return await new Promise(resolve => {
+      const dialog = communityElement('dialog','communityAvatarCrop');
+      dialog.setAttribute('aria-label','Crop profile photo');
+      const canvas = communityElement('canvas');
+      canvas.width = canvas.height = 512;
+      canvas.setAttribute('aria-label','Circular crop preview');
+      const ctx = canvas.getContext('2d');
+      const range = (label,min,max,value,step) => {
+        const input = communityElement('input');
+        input.type='range'; input.min=min; input.max=max; input.value=value; input.step=step;
+        input.addEventListener('input',draw);
+        return {input,field:communityFormField(label,input)};
+      };
+      const zoom=range('Zoom',1,4,1,0.01);
+      const horizontal=range('Horizontal position',0,100,50,1);
+      const vertical=range('Vertical position',0,100,50,1);
+      function crop() {
+        const side=Math.min(image.naturalWidth,image.naturalHeight)/Number(zoom.input.value);
+        return [(image.naturalWidth-side)*Number(horizontal.input.value)/100,(image.naturalHeight-side)*Number(vertical.input.value)/100,side];
+      }
+      function draw() {
+        const [x,y,side]=crop();
+        ctx.fillStyle='#fff';ctx.fillRect(0,0,512,512);
+        ctx.drawImage(image,x,y,side,side,0,0,512,512);
+        ctx.fillStyle='rgba(0,0,0,.65)';
+        ctx.beginPath();ctx.rect(0,0,512,512);ctx.arc(256,256,254,0,Math.PI*2,true);ctx.fill('evenodd');
+        ctx.strokeStyle='#ecc17b';ctx.lineWidth=3;
+        ctx.beginPath();ctx.arc(256,256,254,0,Math.PI*2);ctx.stroke();
+      }
+      let drag=null;
+      canvas.addEventListener('pointerdown',event=>{
+        drag={x:event.clientX,y:event.clientY,h:Number(horizontal.input.value),v:Number(vertical.input.value)};
+        canvas.setPointerCapture(event.pointerId);
+      });
+      canvas.addEventListener('pointermove',event=>{
+        if(!drag)return;
+        const [,,side]=crop(),size=canvas.clientWidth||1,w=image.naturalWidth-side,h=image.naturalHeight-side;
+        if(w>0)horizontal.input.value=Math.max(0,Math.min(100,drag.h-(event.clientX-drag.x)*side/size/w*100));
+        if(h>0)vertical.input.value=Math.max(0,Math.min(100,drag.v-(event.clientY-drag.y)*side/size/h*100));
+        draw();
+      });
+      for(const event of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(event,()=>{drag=null;});
+      let result=null;
+      const cancel=communityButton('Cancel',()=>dialog.close());
+      const use=communityButton('Use photo',()=>{
+        use.disabled=cancel.disabled=true;
+        const output=document.createElement('canvas');output.width=output.height=384;
+        const [x,y,side]=crop(),context=output.getContext('2d',{alpha:false});
+        context.fillStyle='#fff';context.fillRect(0,0,384,384);
+        context.drawImage(image,x,y,side,side,0,0,384,384);
+        output.toBlob(blob=>{result=blob;dialog.close();},'image/jpeg',0.9);
+      },'communityPrimary');
+      const actions=communityElement('div','communityAvatarCropActions');actions.append(cancel,use);
+      dialog.append(communityElement('h3','','Crop profile photo'),communityElement('p','','Drag or use the sliders to position your photo inside the circle.'),canvas,zoom.field,horizontal.field,vertical.field,actions);
+      dialog.addEventListener('close',()=>{dialog.remove();resolve(result);},{once:true});
+      document.body.append(dialog);dialog.showModal();draw();
+    });
+  } finally {URL.revokeObjectURL(url);}
 }
 
 async function editBullionProfile(authorId, profile) {
@@ -822,7 +916,8 @@ async function editBullionProfile(authorId, profile) {
     updatePreview();
     let failed = false;
     try {
-      const jpeg = await prepareBullionPhoto(file, 384);
+      const jpeg = await cropCommunityAvatar(file);
+      if (!jpeg) return;
       if (!active()) return;
       if (localURL) URL.revokeObjectURL(localURL);
       localURL = URL.createObjectURL(jpeg);
@@ -874,9 +969,9 @@ function renderBullionPost(post, photoUrl, liked, followed, reports, blockedIds)
   const heading = communityElement('div', 'communityPostHead');
   const name = post.community_profiles?.display_name || 'Collector';
   const identity = communityElement('div', 'communityPostIdentity');
-  const avatar = communityAvatar(post.community_profiles || {display_name:name});
+  const avatar = communityAvatarLink({...post.community_profiles,id:post.author_id,display_name:name});
   const author = communityElement('div', 'communityPostByline');
-  author.append(communityButton(name, () => showBullionGallery('profile', post.author_id), 'communityAuthor'));
+  author.append(communityButton(name, () => openCollectorProfile(post.author_id), 'communityAuthor'));
   identity.append(avatar, author);
   const discussion = post.item_type === 'Discussion';
   article.classList.toggle('communityDiscussion', discussion);
@@ -1174,7 +1269,8 @@ function renderBullionComment(comment, onReply, actions, recipient) {
     return item;
   }
   const byline = communityElement('div', 'communityCommentByline');
-  byline.append(communityAvatar(comment.community_profiles), communityElement('strong', '', comment.community_profiles?.display_name || 'Collector'));
+  const profile = {...comment.community_profiles,id:comment.author_id};
+  byline.append(communityAvatarLink(profile),communityButton(profile.display_name || 'Collector',()=>openCollectorProfile(profile.id),'communityAuthor'));
   const time = communityElement('time', 'communityCommentTime', new Date(comment.created_at).toLocaleString(undefined,
     {month:'short', day:'numeric', hour:'numeric', minute:'2-digit'}));
   time.dateTime = comment.created_at;
