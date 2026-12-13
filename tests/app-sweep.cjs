@@ -515,6 +515,37 @@ window.supabase={createClient:()=>({
   await page.locator('#communityDialog').waitFor({state:'hidden',timeout:5000});
   assert.deepEqual(await page.evaluate(()=>sweep.photo),{bucket:'bullion-profile-photos',path:'me/avatar.jpg',type:'image/jpeg',nonempty:true});
   console.log('Single edit action and profile JPEG sent to mock storage');
+  await page.evaluate(async png=>{
+    window.avatarActions=[];
+    supabaseClient.storage.from=()=>({createSignedUrl:async()=>({data:{signedUrl:'data:image/png;base64,'+png}})});
+    supabaseClient.rpc=async(name,args)=>{
+      if(name==='benza_avatar_revision')return {data:'v1'};
+      if(name==='benza_avatar_queue')return {data:[{subject_id:'other',revision:'v1',reason:'Spam',display_name:'Other'}]};
+      if(name==='benza_profile_photos_enabled')return {data:true};
+      if(name==='benza_report_avatar'||name==='benza_resolve_avatar')avatarActions.push([name,args]);
+      return {data:null};
+    };
+    const host=document.createElement('div');
+    host.id='avatarTest';
+    host.style='position:fixed;inset:0;background:black;z-index:2147483647';
+    document.body.append(host);
+    const avatar=document.createElement('span');
+    host.append(avatar);
+    await addAvatarReport(host,avatar,'other','me');
+    host.append(...await avatarReviewCards('me'));
+  },png);
+  for(const label of ['Report profile photo','Hide photo']){
+    await page.locator('#avatarTest').getByText(label,{exact:true}).click({timeout:5000});
+    await page.locator('#communityDialogSubmit').click();
+    await page.locator('#communityDialog').waitFor({state:'hidden',timeout:5000});
+    await page.waitForFunction(()=>!document.querySelector('#communityDialogSubmit').disabled);
+  }
+  assert.deepEqual(await page.evaluate(()=>window.avatarActions),[
+    ['benza_report_avatar',{target:'other',rev:'v1',category:'Inappropriate content'}],
+    ['benza_resolve_avatar',{target:'other',rev:'v1',hide_photo:true}]
+  ]);
+  await page.evaluate(()=>document.getElementById('avatarTest').remove());
+  console.log(engineName+' standalone profile photo report and hide controls passed');
   await page.evaluate(()=>{document.getElementById('communityDialog').close();openMarkets();setMarketsTab('calculator');});
   for(const width of [320,375,390,430,768])for(const theme of ['dark','light']){
     await page.setViewportSize({width,height:844});
