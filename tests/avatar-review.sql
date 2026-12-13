@@ -1,6 +1,9 @@
 update benza_product_private.feature_settings set enabled=true where feature='profile_photos';
 insert into public.community_moderators(user_id) values('00000000-0000-0000-0000-000000000003') on conflict do nothing;
 insert into storage.objects(bucket_id,name,version) values('bullion-profile-photos','00000000-0000-0000-0000-000000000001/avatar.jpg','a');
+insert into public.community_posts(id,author_id,metal,item_type,caption) values ('00000000-0000-0000-0000-000000000010','00000000-0000-0000-0000-000000000001','silver','Coin','A silver Maple Leaf');
+insert into storage.objects(bucket_id,name) values ('bullion-community','published/00000000-0000-0000-0000-000000000001/00000000-0000-0000-0000-000000000010.jpg');
+update public.community_posts set status='approved',published_at=now() where id='00000000-0000-0000-0000-000000000010';
 set local role authenticated;
 set local "request.jwt.claim.sub"='00000000-0000-0000-0000-000000000002';
 do $$
