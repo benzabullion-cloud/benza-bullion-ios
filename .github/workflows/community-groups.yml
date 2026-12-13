@@ -13,6 +13,10 @@ on:
       - 'App/public/community.js'
       - 'App/public/community.css'
       - 'App/public/index.html'
+      - 'App/public/verify-email.html'
+      - 'supabase/templates/signup-confirmation-hotfix.html'
+      - 'tests/email-*.test.cjs'
+      - 'tests/notification-settings.test.cjs'
       - 'supabase/migrations/**'
       - 'supabase/tests/group_*.sql'
       - 'supabase/functions/benza-price-alerts/**'
@@ -33,6 +37,10 @@ on:
       - 'App/public/community.js'
       - 'App/public/community.css'
       - 'App/public/index.html'
+      - 'App/public/verify-email.html'
+      - 'supabase/templates/signup-confirmation-hotfix.html'
+      - 'tests/email-*.test.cjs'
+      - 'tests/notification-settings.test.cjs'
       - 'supabase/migrations/**'
       - 'supabase/tests/group_*.sql'
       - 'supabase/functions/benza-price-alerts/**'
@@ -58,6 +66,12 @@ jobs:
           node-version: 24
       - name: Verify TestFlight and App Store backend selection
         run: python3 tests/backend-environment.py
+      - name: Verify signup recovery, confirmation links and notification settings
+        run: node --test tests/email-verification-recovery.test.cjs tests/email-confirmation-page.test.cjs tests/notification-settings.test.cjs
+      - name: Run production compatibility checks on the internal candidate
+        run: |
+          node --test tests/statistics-accuracy.test.cjs tests/launch-account-purchases.test.cjs tests/final-launch-hardening.test.cjs tests/launch-sweep.test.cjs tests/social-sign-in.test.cjs tests/guest-access.test.cjs tests/apple-deletion-ui.test.cjs tests/market-status.test.cjs tests/device-saved-login.test.cjs tests/saved-login-preference.test.cjs
+          python3 tests/production-health.py
       - name: Check JavaScript syntax
         run: |
           node --check App/public/community.js
