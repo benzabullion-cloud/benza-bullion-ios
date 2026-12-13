@@ -3315,7 +3315,7 @@ button:disabled{opacity:.58;cursor:not-allowed}
 .marketsHeader>button{border:0;background:var(--surface3);border-radius:50%;width:34px;height:34px;font-size:24px;line-height:20px;color:var(--muted)}
 .marketsHeader h1{font-size:21px;margin:0}.marketsHeaderSub{font-size:9px;color:var(--muted);margin-top:2px}
 .marketsBody{padding:16px 18px 22px}
-.marketsTabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;background:var(--surface3);padding:4px;border-radius:13px;margin-bottom:14px}
+.marketsTabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;background:var(--surface3);padding:4px;border-radius:13px;margin-bottom:14px}
 .marketsTabs button{border:0;border-radius:10px;background:transparent;color:var(--muted);font-size:11px;font-weight:800;padding:9px 8px}
 .marketsTabs button.active{background:var(--surface);color:#b26d00;box-shadow:0 1px 5px var(--shadow)}
 .marketsHero,.marketsCard{background:var(--surface);border:1px solid var(--border);border-radius:18px;padding:15px;box-shadow:0 3px 14px var(--shadow)}
@@ -6351,10 +6351,10 @@ html:not([data-theme="dark"]) #addScreen :is(.money,.dateField):focus-within{
         <div class="proCrown">B</div>
         <div class="proEyebrow">ADVANCED ANALYTICS</div>
         <h2>Go deeper into your stack</h2>
-        <p>Free keeps your current performance snapshot. Pro adds deeper attribution, history, modeling, inventory tools, and more as Benza Bullion grows.</p>
+        <p>Free keeps your current performance snapshot. Pro adds deeper attribution, history, modeling, inventory tools, and detailed reports.</p>
         <div class="proValueGrid">
           <div class="proValueCard"><strong>Included today</strong><span>Profit/loss contribution, break-even distance, realized sales, acquisition history, independent metal scenarios, private inventory, unlimited alerts, and detailed reports.</span></div>
-          <div class="proValueCard"><strong>Planned for Pro</strong><span>Future Potential historical scenarios with optional contributions, richer premium analysis, expanded alerts, reports, and new stack tools.</span></div>
+          <div class="proValueCard"><strong>Free features</strong><span>See your current portfolio value, compare performance by metal and set up to three active price alerts.</span></div>
         </div>
         <div class="proAccessPromise"><strong>Your Pro access grows with the app</strong>New features released as part of Benza Bullion Pro are included automatically with an active subscription—or permanently with Founder access.</div>
         <div class="proPriceLine" id="proPriceSummary"><strong>View App Store pricing</strong></div>
@@ -6448,7 +6448,6 @@ html:not([data-theme="dark"]) #addScreen :is(.money,.dateField):focus-within{
       <button id="marketsMarketTab" class="active" onclick="setMarketsTab('market')">Market</button>
       <button id="marketsWatchTab" onclick="setMarketsTab('watchlist')">Watchlist</button>
       <button id="marketsCalculatorTab" onclick="setMarketsTab('calculator')">Calculator</button>
-      <button id="marketsComingTab" onclick="setMarketsTab('coming')">Coming Soon</button>
     </div>
 
     <div id="marketsMarketPanel">
@@ -6506,7 +6505,7 @@ html:not([data-theme="dark"]) #addScreen :is(.money,.dateField):focus-within{
       <div id="proAlertMeter" class="proAlertMeter"></div>
       <div id="proAlertPreview" class="proFeaturePreview">
         <div class="proFeaturePreviewHead"><strong>Unlimited Price Alerts</strong><span class="proMiniBadge">PRO</span></div>
-        <p>Free accounts include up to 3 active targets. Pro removes the limit and is ready for advanced alert types as they are added.</p>
+        <p>Free accounts include up to 3 active targets. Pro removes the limit.</p>
         <button type="button" onclick="openProUpgrade('alerts')">See Pro</button>
       </div>
       <div id="watchNotificationInvite" class="notificationInvite" hidden>
@@ -6571,20 +6570,6 @@ html:not([data-theme="dark"]) #addScreen :is(.money,.dateField):focus-within{
       </div>
     </div></div>
 
-    <div id="marketsComingPanel" style="display:none">
-      <div class="marketsComingHero">
-        <div class="marketsComingBadge">COMING SOON</div>
-        <h2 class="marketsComingTitle">Compare Bullion Buy &amp; Sell Prices</h2>
-        <p class="marketsComingCopy">Planning to buy or sell bullion? Compare dealer prices and buyback offers in one place to find competitive deals.</p>
-        <p class="marketsComingNote">For comparison only. All purchases, sales, and trades take place outside Benza Bullion.</p>
-      </div>
-      <div class="marketsComingGrid">
-        <div class="marketsComingFeature"><div class="marketsComingIcon">$</div><div><strong>Compare Prices</strong><span>See what dealers charge for the same type of bullion.</span></div></div>
-        <div class="marketsComingFeature"><div class="marketsComingIcon">✓</div><div><strong>Compare Dealers</strong><span>See which dealer is behind each price or offer.</span></div></div>
-        <div class="marketsComingFeature"><div class="marketsComingIcon marketNavIcon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5.5 10.5v7.5h13v-7.5"/><path d="M4.8 10.5h14.4l-1.7-4H6.5l-1.7 4Z"/><path d="M5 10.5c0 1 .8 1.7 1.8 1.7s1.8-.7 1.8-1.7c0 1 .8 1.7 1.8 1.7s1.8-.7 1.8-1.7c0 1 .8 1.7 1.8 1.7s1.8-.7 1.8-1.7c0 1 .8 1.7 1.8 1.7s1.8-.7 1.8-1.7"/><path d="M9.5 18v-3.5h5V18"/></svg></div><div><strong>Compare Buyback Offers</strong><span>See what different dealers offer for bullion you plan to sell.</span></div></div>
-      </div>
-      <button class="marketsComingCta" type="button" disabled>Price Comparison Coming Soon</button>
-    </div>
     <footer class="guestLegalFooter" aria-label="Legal and support"><a href="privacy.html">Privacy</a><a href="terms.html">Terms</a><a href="support.html">Support</a></footer>
   </div>
 </div>
@@ -13250,7 +13235,7 @@ async function removeWatchItemFromSupabase(metal,direction){
 }
 function openMarkets(){hideMainOverlays();setActiveNav('markets');document.getElementById('marketsScreen')?.classList.add('show');setMarketsTab(activeMarketsTab);renderMarkets()}
 function closeMarkets(){if(guestBrowsing){openNews();return;}document.getElementById('marketsScreen')?.classList.remove('show');setActiveNav('portfolio')}
-function setMarketsTab(tab){if(tab==='watchlist'&&!requestAccountAccess('save watchlists and price alerts','watchlist'))return;activeMarketsTab=['market','watchlist','calculator','coming'].includes(tab)?tab:'market';const a=document.getElementById('marketsMarketPanel'),b=document.getElementById('marketsWatchPanel'),c=document.getElementById('marketsComingPanel'),d=document.getElementById('marketsCalculatorPanel');if(a)a.style.display=activeMarketsTab==='market'?'block':'none';if(b)b.style.display=activeMarketsTab==='watchlist'?'block':'none';if(c)c.style.display=activeMarketsTab==='coming'?'block':'none';if(d)d.style.display=activeMarketsTab==='calculator'?'block':'none';document.getElementById('marketsMarketTab')?.classList.toggle('active',activeMarketsTab==='market');document.getElementById('marketsWatchTab')?.classList.toggle('active',activeMarketsTab==='watchlist');document.getElementById('marketsCalculatorTab')?.classList.toggle('active',activeMarketsTab==='calculator');document.getElementById('marketsComingTab')?.classList.toggle('active',activeMarketsTab==='coming');if(activeMarketsTab==='calculator')updateBullionCalculator();renderMarkets();if(activeMarketsTab==='watchlist'&&isBenzaNativeRuntime())void updateNotificationUI()}
+function setMarketsTab(tab){if(tab==='watchlist'&&!requestAccountAccess('save watchlists and price alerts','watchlist'))return;activeMarketsTab=['market','watchlist','calculator'].includes(tab)?tab:'market';const a=document.getElementById('marketsMarketPanel'),b=document.getElementById('marketsWatchPanel'),d=document.getElementById('marketsCalculatorPanel');if(a)a.style.display=activeMarketsTab==='market'?'block':'none';if(b)b.style.display=activeMarketsTab==='watchlist'?'block':'none';if(d)d.style.display=activeMarketsTab==='calculator'?'block':'none';document.getElementById('marketsMarketTab')?.classList.toggle('active',activeMarketsTab==='market');document.getElementById('marketsWatchTab')?.classList.toggle('active',activeMarketsTab==='watchlist');document.getElementById('marketsCalculatorTab')?.classList.toggle('active',activeMarketsTab==='calculator');if(activeMarketsTab==='calculator')updateBullionCalculator();renderMarkets();if(activeMarketsTab==='watchlist'&&isBenzaNativeRuntime())void updateNotificationUI()}
 function setMarketsFocus(metal){if(MARKETS_META[metal]){marketsFocusMetal=metal;renderMarkets()}}
 function marketsPrice(metal){const p=Number(livePrices?.[metal]||0);return Number.isFinite(p)&&p>0?p:0}
 function renderMarkets(){const selector=document.getElementById('marketsMetalSelector');if(!selector)return;selector.innerHTML=Object.keys(MARKETS_META).map(m=>`<button class="${m===marketsFocusMetal?'active':''}" onclick="setMarketsFocus('${m}')">${MARKETS_META[m].symbol.replace('X','')}</button>`).join('');const meta=MARKETS_META[marketsFocusMetal],price=marketsPrice(marketsFocusMetal);const n=document.getElementById('marketsFocusName'),t=document.getElementById('marketsFocusTicker'),p=document.getElementById('marketsFocusPrice');if(n)n.textContent=meta.name;if(t)t.textContent=meta.symbol+' • USD / '+meta.unit;if(p)p.textContent=price?money(price):'—';const g=marketsPrice('gold'),s=marketsPrice('silver');const ratio=document.getElementById('marketsGoldSilverRatio');if(ratio)ratio.textContent=g&&s?(g/s).toFixed(2):'—';const sorted=Object.keys(MARKETS_META).map(m=>({m,p:marketsPrice(m)})).filter(x=>x.p>0).sort((a,b)=>b.p-a.p);const hi=document.getElementById('marketsHighestSpot');if(hi)hi.textContent=sorted.length?MARKETS_META[sorted[0].m].name:'—';const list=document.getElementById('marketsPriceList');if(list)list.innerHTML=Object.keys(MARKETS_META).map(m=>{const a=MARKETS_META[m],v=marketsPrice(m);return `<div class="marketsPriceRow" onclick="setMarketsFocus('${m}')"><div class="holdingMetalEmblem ${m}" data-metal="${m}"><span class="metalBadge"><i></i><i></i><i></i></span></div><div><div class="marketsPriceName">${a.name}</div><div class="marketsPriceSymbol">${a.symbol}</div></div><div class="marketsPriceValue">${v?money(v):'—'}</div></div>`}).join('');renderMarketsWatchlist()}

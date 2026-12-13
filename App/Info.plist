@@ -38,9 +38,9 @@
 	<key>CFBundleVersion</key>
 	<string>$(CURRENT_PROJECT_VERSION)</string>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>Choose a bullion photo to identify its markings with Bullion Scan Assist.</string>
+	<string>Choose photos to scan bullion, save private holding records, or share in your Community profile, posts and groups.</string>
 	<key>NSCameraUsageDescription</key>
-	<string>Benza Bullion uses the camera to recognize supported bullion and prefill holding details for your review.</string>
+	<string>Photograph coins and bars to identify markings or save holding details. You can also take photos to share in Community and Groups.</string>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
 	<key>LSRequiresIPhoneOS</key>
