@@ -19,6 +19,12 @@ STAGING_KEY_SHA256 = "9c98bcb4953e07ff50412de8da87f0340ee97a917ac9a1e6d4f16fb911
 
 
 def expected_mode(env):
+    # The existing production-connected internal workflow is only for the release branch.
+    if env.get("CI_WORKFLOW") == "Groups Internal TestFlight 2":
+        if (env.get("CI_BRANCH") != "release/community-groups-internal-1.1.1-additions"
+                or env.get("BENZA_BACKEND_ENVIRONMENT", "production") != "production"):
+            raise ValueError("Production-connected internal workflow requires the 1.1.1 release branch")
+        return "production"
     internal = env.get("CI_WORKFLOW") == GROUPS_WORKFLOW
     mode = env.get("BENZA_BACKEND_ENVIRONMENT", "staging" if internal else "production")
     if mode not in {"production", "staging"}:
@@ -58,6 +64,11 @@ def configure(index, env):
         if output.count(redirect) != 2:
             raise ValueError("Signup redirect configuration requires staging review")
         output = output.replace(f",options:{{{redirect}}}", "").replace(f",{redirect}", "")
+        # Use the staging project's configured landing page for native recovery too.
+        reset_target = "isBenzaNativeRuntime()?'https://benzabullion.com/index.html':location.origin+location.pathname"
+        if output.count(reset_target) != 1:
+            raise ValueError("Password reset redirect configuration requires staging review")
+        output = output.replace(reset_target, "isBenzaNativeRuntime()?undefined:location.origin+location.pathname")
         confirmation = index.with_name("verify-email.html")
         page = confirmation.read_text(encoding="utf-8")
         if page.count(PRODUCTION) != 2 or page.count(public_key.group(1)) != 2:
@@ -92,6 +103,7 @@ def verify(index, env):
         raise ValueError("Archived confirmation page backend does not match the workflow")
     if mode == "staging" and (
         confirmation.count(STAGING_KEY) != 2
+        or "isBenzaNativeRuntime()?'https://benzabullion.com/index.html'" in source
         or "emailRedirectTo:'https://benzabullion.com/verify-email.html'" in source
     ):
         raise ValueError("Archived staging confirmation configuration did not match")

@@ -4,7 +4,8 @@ Status: PR #64 at 8f36254d5ab18f51643d81f011a2851d6fe6acf8 is already in the anc
 
 ## Internal verification
 - Use Groups Internal TestFlight on `integration/auth-community-111-dec13` for the combined staging archive. Verify the environment marker, native OAuth host, confirmation page and StoreKit endpoint before distribution. Use fictional staging accounts. Keep tests/manual/staging-auth.html outside App/public and all public deployments.
-- Verify registration, resend, leading-zero code, intentional confirmation and replay rejection, password reset, Apple and Google callbacks, remembered login, Face ID, guest browsing, purchases in sandbox, Founder access and account deletion on a disposable staging account. Check holdings, notifications, Community and Groups on the same archive.
+- Verify registration, resend, leading-zero code, intentional confirmation and replay rejection, password reset, Apple and Google callbacks, guest access and account deletion using disposable staging accounts. Check holdings, Community and Groups. Verify staging's configured signup and password recovery landing pages before requesting mail.
+- Native saved login, StoreKit and notification registration are production-only plugins. After separate approval, use the existing Groups Internal TestFlight 2 workflow on `release/community-groups-internal-1.1.1-additions` for production-connected device checks. Verify remembered login, Face ID, sandbox purchases, Founder access and notifications with approved test accounts. Never run an App Store workflow on these internal branches.
 - Before activating any production email template, test Apple sign-in, Google sign-in and password recovery on the approved website deployment. Include the currently published App Store app in the controlled compatibility test before submission.
 
 ## Evidence (2026-12-09)

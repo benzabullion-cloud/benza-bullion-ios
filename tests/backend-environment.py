@@ -30,6 +30,7 @@ class BackendEnvironmentTests(unittest.TestCase):
         self.assertNotIn(config["PRODUCTION"], page)
         self.assertEqual(page.count(config["STAGING_KEY"]), 2)
         self.assertNotIn("emailRedirectTo:'https://benzabullion.com/verify-email.html'", index)
+        self.assertIn("const redirectTo=isBenzaNativeRuntime()?undefined:location.origin+location.pathname;", index)
         self.assertNotIn(config["PRODUCTION"], index)
         self.assertIn(config["STAGING_KEY"], index)
         self.assertNotIn("benza-storekit-verifier.vercel.app", index)
@@ -51,6 +52,14 @@ class BackendEnvironmentTests(unittest.TestCase):
                 self.assertNotIn(config["PRODUCTION"], index + page)
                 with self.assertRaises(ValueError):
                     self.bundle({"CI_BRANCH": branch, "CI_WORKFLOW": "App Store"})
+
+    def test_existing_full_internal_workflow_is_release_only(self):
+        env = {"CI_WORKFLOW": "Groups Internal TestFlight 2", "CI_BRANCH": "release/community-groups-internal-1.1.1-additions"}
+        self.assertEqual(self.bundle(env), ("production", source, confirmation))
+        for invalid in ({"CI_BRANCH": "integration/auth-community-111-dec13"}, {"CI_BRANCH": "main"},
+                        {"BENZA_BACKEND_ENVIRONMENT": "staging"}):
+            with self.assertRaises(ValueError):
+                self.bundle({**env, **invalid})
 
     def test_reject_packaged_staging_harness(self):
         with tempfile.TemporaryDirectory() as temp:
