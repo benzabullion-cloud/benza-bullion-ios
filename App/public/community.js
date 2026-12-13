@@ -68,7 +68,7 @@ function openBullionNewsSection(section) {
   }
 }
 
-function openCommunityProfileSettings(userId, profile) {
+function openCommunityProfileSettings(userId) {
   if (currentUser?.id !== userId) return;
   const dialog = communityElement('dialog', 'communityListDialog communitySettingsDialog');
   dialog.setAttribute('aria-label', 'Community settings');
@@ -77,17 +77,13 @@ function openCommunityProfileSettings(userId, profile) {
   close.setAttribute('aria-label', 'Close Community settings');
   head.append(communityElement('h3', '', 'Community settings'), close);
   const scroll = communityElement('div', 'communityListScroll');
-  const edit = communityButton('Edit profile', () => {
-    dialog.close();
-    if (currentUser?.id === userId) editBullionProfile(userId, profile);
-  }, 'communityPrimary communityEditPill');
   const preferences = communityElement('section', 'communityAlertSettings');
   const notifications = communityElement('section', 'communityNotificationSection');
   const heading = communityElement('h4', '', 'Notifications');
   heading.id = 'communityNotificationHeading';
   notifications.setAttribute('aria-labelledby', heading.id);
   notifications.append(heading, preferences);
-  scroll.append(edit, notifications);
+  scroll.append(notifications);
   dialog.append(head, scroll);
   dialog.onclose = () => dialog.remove();
   document.body.append(dialog);
@@ -605,7 +601,7 @@ async function getBullionProfile(authorId, blockedIds) {
   identity.append(avatar, communityElement('h3', '', name));
   header.append(identity);
   if (isOwner) {
-    const settings = communityButton('', () => openCommunityProfileSettings(authorId, profile.data), 'communityReaction communitySettingsCog');
+    const settings = communityButton('', () => openCommunityProfileSettings(authorId), 'communityReaction communitySettingsCog');
     settings.setAttribute('aria-label', 'Community settings');
     settings.setAttribute('aria-haspopup', 'dialog');
     const settingsIcon = document.querySelector('#homeSettingsButton svg');
@@ -647,6 +643,7 @@ async function getBullionProfile(authorId, blockedIds) {
   card.append(header);
   if (isOwner) {
     const edit = communityButton('Edit profile', () => editBullionProfile(authorId, profile.data), 'communityPrimary communityEditPill');
+    edit.style.marginTop = '12px';
     card.append(edit);
     void communityAvatarPhotosAvailable().then(enabled => {
       if (enabled && currentUser?.id === authorId) edit.textContent = 'Edit profile & photo';

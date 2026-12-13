@@ -7,6 +7,7 @@ import sys
 
 PRODUCTION = "wblibufurkquqgcavzim.supabase.co"
 STAGING = "ntyxwzjbirqlhopjhnni.supabase.co"
+STAGING_LABEL = "Staging · Test accounts only"
 GROUPS_WORKFLOW = "Groups Internal TestFlight"
 INTERNAL_BRANCHES = {
     "feature/community-groups",
@@ -54,6 +55,10 @@ def configure(index, env):
             raise ValueError("A separate staging publishable key is required")
         output = source.replace(url.group(0), f"const SUPABASE_URL='https://{STAGING}';")
         output = output.replace(public_key.group(0), f"const SUPABASE_PUBLISHABLE_KEY='{staging_key}';")
+        tagline = "Your metals. Your stack. All in one place."
+        if output.count(tagline) != 1:
+            raise ValueError("Check staging login label placement")
+        output = output.replace(tagline, STAGING_LABEL)
         verifier = "https://benza-storekit-verifier.vercel.app/api/storekit-entitlement"
         if output.count(verifier) != 2:
             raise ValueError("StoreKit routing changed and requires staging review")
@@ -89,6 +94,8 @@ def verify(index, env):
         raise ValueError("Staging harness found in packaged web client")
     if marker.read_text(encoding="utf-8") != mode:
         raise ValueError("Archived backend marker does not match the workflow")
+    if (STAGING_LABEL in source) != (mode == "staging"):
+        raise ValueError("Login label does not match the archived backend")
     allowed = STAGING if mode == "staging" else PRODUCTION
     forbidden = PRODUCTION if mode == "staging" else STAGING
     if f"const SUPABASE_URL='https://{allowed}';" not in source or forbidden in source:

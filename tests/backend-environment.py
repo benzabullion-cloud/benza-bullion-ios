@@ -49,6 +49,7 @@ class BackendEnvironmentTests(unittest.TestCase):
             with self.subTest(branch=branch):
                 mode, index, page = self.bundle({**groups, "CI_BRANCH": branch})
                 self.assertEqual(mode, "staging")
+                self.assertIn('<div class="authSub">Staging · Test accounts only</div>', index)
                 self.assertNotIn(config["PRODUCTION"], index + page)
                 with self.assertRaises(ValueError):
                     self.bundle({"CI_BRANCH": branch, "CI_WORKFLOW": "App Store"})

@@ -462,9 +462,32 @@ window.supabase={createClient:()=>({
     document.body.append(card);
     card.style='position:fixed;top:0;left:0;z-index:2147483647;width:300px';
   });
+  await page.locator('.communityProfile .communitySettingsCog').click();
+  assert.equal(await page.locator('.communitySettingsDialog[open]').count(),1);
+  assert.equal(await page.getByText(/^Edit profile/).count(),1);
+  await page.locator('.communitySettingsDialog .communityListClose').click();
   await page.getByText('Edit profile & photo',{exact:true}).click();
   assert(await page.locator('#communityDialog input[type=file]').isVisible());
-  console.log('Photo editor opened');
+  await page.evaluate(()=>{
+    const from=supabaseClient.from;
+    supabaseClient.from=table=>{
+      const query=from(table);
+      query.single=()=>query;
+      return query;
+    };
+    supabaseClient.storage.from=bucket=>({upload:async(path,blob)=>{
+      sweep.photo={bucket,path,type:blob.type,nonempty:blob.size>0};
+      return {error:null};
+    }});
+    loadBullionGallery=async()=>{};
+  });
+  const png=await page.evaluate(()=>document.createElement('canvas').toDataURL().split(',')[1]);
+  await page.locator('#communityDialog input[type=file]').setInputFiles({name:'avatar.png',mimeType:'image/png',buffer:Buffer.from(png,'base64')});
+  await page.locator('#communityDialog input[required]').fill('Sample Collector');
+  await page.locator('#communityDialogSubmit').click();
+  await page.locator('#communityDialog').waitFor({state:'hidden',timeout:5000});
+  assert.deepEqual(await page.evaluate(()=>sweep.photo),{bucket:'bullion-profile-photos',path:'me/avatar.jpg',type:'image/jpeg',nonempty:true});
+  console.log('Single edit action and profile JPEG sent to mock storage');
   await page.evaluate(()=>{document.getElementById('communityDialog').close();openMarkets();setMarketsTab('calculator');});
   for(const width of [320,375,390,430,768])for(const theme of ['dark','light']){
     await page.setViewportSize({width,height:844});
