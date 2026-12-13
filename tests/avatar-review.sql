@@ -7,6 +7,13 @@ update public.community_posts set status='approved',published_at=now() where id=
 set local role authenticated;
 set local "request.jwt.claim.sub"='00000000-0000-0000-0000-000000000002';
 do $$
+begin
+ if public.benza_profile_photos_enabled() is not true then raise exception 'Registered user denied'; end if;
+ perform set_config('request.jwt.claims','{"is_anonymous":true}',true);
+ if public.benza_profile_photos_enabled() is not false then raise exception 'Guest allowed'; end if;
+ perform set_config('request.jwt.claims','{}',true);
+end $$;
+do $$
 declare target uuid:='00000000-0000-0000-0000-000000000001';
 begin
  if public.benza_avatar_revision(target) is distinct from 'a' then raise exception 'Missing avatar'; end if;

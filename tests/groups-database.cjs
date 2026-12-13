@@ -59,6 +59,7 @@ const id=n=>'00000000-0000-0000-0000-'+String(n).padStart(12,'0');
   await db.exec('begin; alter table storage.objects add column version text');
   await db.exec(fs.readFileSync('supabase/migrations/20261212160000_profile_photos_and_app_activity.sql','utf8'));
   await db.exec(fs.readFileSync('supabase/migrations/20261213190000_profile_photo_review.sql','utf8'));
+  await db.exec(fs.readFileSync('supabase/migrations/20261213210000_enable_registered_community_profile_photos.sql','utf8'));
   await db.exec(fs.readFileSync('tests/avatar-review.sql','utf8'));
   await db.exec('rollback');
   console.log('Standalone avatar reporting, moderator authorization, hiding and replacement passed');

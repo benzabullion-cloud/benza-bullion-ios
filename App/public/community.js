@@ -660,17 +660,19 @@ async function getBullionProfile(authorId, blockedIds) {
 
 const communityAvatarPhotoUrls = new Map();
 let avatarPhotoCapability;
-function communityAvatarPhotosAvailable() {
-  if (!supabaseClient || !currentUser?.id || currentUser.is_anonymous) return Promise.resolve(false);
-  if (!avatarPhotoCapability) {
-    avatarPhotoCapability = Promise.resolve(supabaseClient.rpc('benza_profile_photos_enabled'))
+function communityAvatarPhotosAvailable(refresh = false) {
+  const viewer = currentUser?.id;
+  if (!supabaseClient || !viewer || currentUser.is_anonymous) return Promise.resolve(false);
+  if (refresh || avatarPhotoCapability?.viewer !== viewer) {
+    const result = Promise.resolve().then(() => supabaseClient.rpc('benza_profile_photos_enabled'))
       .then(({data, error}) => !error && data === true).catch(() => false)
       .then(enabled => {
-        if (!enabled) avatarPhotoCapability = null;
-        return enabled;
+        if (!enabled && avatarPhotoCapability?.result === result) avatarPhotoCapability = null;
+        return enabled && currentUser?.id === viewer && !currentUser.is_anonymous;
       });
+    avatarPhotoCapability = {viewer, result};
   }
-  return avatarPhotoCapability;
+  return avatarPhotoCapability.result;
 }
 
 function communityAvatarPhotoUrl(viewer, id) {
@@ -711,7 +713,7 @@ function communityAvatar(profile, avatar = communityElement('span', 'communityAv
 
 async function editBullionProfile(authorId, profile) {
   if (currentUser?.id !== authorId) return;
-  const photosEnabled = await communityAvatarPhotosAvailable();
+  const photosEnabled = await communityAvatarPhotosAvailable(true);
   const hadProfile = !!profile;
   if (currentUser?.id !== authorId) return;
   const name = communityElement('input');
@@ -761,6 +763,9 @@ async function editBullionProfile(authorId, profile) {
   const bioCount = communityElement('span', 'communityBioCount');
   identity.append(previewName);
   if (photosEnabled) identity.append(actions);
+  else if (!currentUser.is_anonymous) {
+    identity.append(communityElement('p', 'communityProfileHint', 'Photos unavailable. Reopen Edit profile to retry. Your initials will still show.'));
+  }
   preview.append(avatar, identity);
   const bioField = communityFormField('Bio (optional)', bio);
   bioCount.id = 'communityProfileBioCount';
